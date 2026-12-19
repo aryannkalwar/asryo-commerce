@@ -105,3 +105,45 @@ console.log('Homepage preview, collection links, vote access and checkout safety
 console.log('Bundled preview pages and their request gates verified.');
 console.log('Bundled logo, lookbook and concept assets verified.');
 console.log('Public Worker: closed commerce, canonical redirect, robots, sitemap and HEAD responses verified.');
+for (const path of ['/account','/wishlist','/track.html','/track','/my-orders','/track.html?id=example&token=example']) {
+  const response=await request(path);
+  assert.equal(response.status,200,path);
+  assert.match(response.headers.get('x-robots-tag'),/noindex/);
+  assert.equal(response.headers.get('referrer-policy'),'no-referrer');
+  const body=await response.text();
+  assert.match(body,/asryo-customer-edition/);
+  assert.doesNotMatch(body,/<form|type="password"|name="email"|example&token=example/);
+  assert.equal((await request(path,'POST')).status,405);
+  assert.equal(await (await request(path,'HEAD')).text(),'');
+}
+for(const path of ['/api/auth/me','/api/account/orders','/api/orders/track','/api/storefront/orders']) assert.ok((await request(path)).status>=400,path);
+assert.match(await (await request('/wishlist')).text(),/data-saved-card="speed-division"/);
+assert.match(await (await request('/speed-division.html')).text(),/data-asryo-save="speed-division"/);
+assert.match(await (await request('/customer-client.js')).text(),/asryo_wishlist/);
+console.log('Customer preview closed; order lookup and auth remain unavailable; saved design controls present.');
+const {runInNewContext}=await import('node:vm');
+const script=await (await request('/customer-client.js')).text();
+function fixture(initial) {
+  let raw=initial, writes=0;
+  const card={dataset:{savedCard:'speed-division'},hidden:true};
+  const btn={dataset:{asryoSave:'speed-division'},disabled:true,setAttribute(k,v){this[k]=v},addEventListener(k,f){this.click=f},closest(){return card}};
+  const status={},count={},empty={},heading={focus(){}};
+  runInNewContext(script,{document:{querySelectorAll:s=>s==='[data-asryo-save]'?[btn]:[card],querySelector:s=>({'#savedStatus':status,'#savedCount':count,'#savedEmpty':empty,'#savedTitle':heading}[s])},localStorage:{getItem:k=>raw,setItem:(k,v)=>{assert.equal(k,'asryo_wishlist');raw=v;writes++}},window:{addEventListener(){}}});
+  return {btn,card,status,count,empty,raw:()=>raw,writes:()=>writes};
+}
+let saved=fixture(JSON.stringify(['previous-product','raven']));
+assert.equal(saved.card.hidden,true);
+saved.btn.click();
+assert.deepEqual(JSON.parse(saved.raw()),['previous-product','raven','speed-division']);
+assert.equal(saved.card.hidden,false);
+assert.equal(saved.count.textContent,'1');
+assert.equal(saved.btn['aria-pressed'],'true');
+saved.btn.click();
+assert.deepEqual(JSON.parse(saved.raw()),['previous-product','raven']);
+assert.equal(saved.card.hidden,true);
+assert.equal(saved.count.textContent,'0');
+saved=fixture('{broken');
+assert.equal(saved.btn.disabled,true);
+assert.equal(saved.writes(),0);
+assert.equal(saved.raw(),'{broken');
+console.log('Wishlist add/remove, pre-existing entries, invalid storage and count verified.');
