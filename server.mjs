@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { proxyFashionOS } from './fashion-proxy.mjs';
 import { handleCofounder } from './cofounder.mjs';
-import {initInventory,skuMetadata,hasSkus,recordStockMovement,handleInventory} from './inventory.mjs';
+import {initInventory,skuMetadata,hasSkus,recordStockMovement,handleInventory,updateCatalogProduct} from './inventory.mjs';
 import { handleFinance } from './commerce-finance.mjs';
 import { handleStudio, renderImportedProduct } from './fashion-studio.mjs';
 import { evaluateCofounderAutomations } from './cofounder-automation.mjs';
@@ -549,25 +549,15 @@ async function handle(req, res) {
       const sizes=db.prepare('SELECT size_preference AS size,COUNT(*) AS count FROM early_access WHERE unsubscribed_at IS NULL AND size_preference IS NOT NULL GROUP BY size_preference ORDER BY count DESC').all();
       return json(res,200,{count,subscribers,pending,preferences,sizes});
     }
-    if (req.method === 'GET' && path === '/api/admin/products') return json(res,200,{products:allProducts()});
+    if (req.method === 'GET' && path === '/api/admin/products') return json(res,200,{products:db.prepare('SELECT * FROM products ORDER BY category,name').all().map(row=>({...productRow(row),updatedAt:row.updated_at}))});
     if (req.method === 'PATCH' && path.startsWith('/api/admin/products/')) {
       const id=path.slice('/api/admin/products/'.length); const p=await jsonBody(req,24*1024);
-      const price = p.pricePaise === null || p.pricePaise === '' ? null : Number(p.pricePaise);
-      const stock = p.stock === null || p.stock === '' ? null : Number(p.stock);
-      const active=Boolean(p.active);
-      if(!db.prepare('SELECT 1 FROM products WHERE id=?').get(id)) return json(res,404,{error:'Product not found.'});
-      if(active && hasSkus(db,id))return json(res,400,{error:'Publish the individual size SKUs; the parent design cannot be sold separately.'});
-      const currentStock=db.prepare('SELECT stock FROM products WHERE id=?').get(id).stock;
-      if(skuMetadata(db,id) && stock!==currentStock)return json(res,409,{error:'Use Inventory to record stock changes with a reason; refresh this product first.'});
-      const preorder=listingFor(db,id)?.mode==='preorder';
-      if((price!==null && (!Number.isSafeInteger(price)||price<1)) || (stock!==null && (!Number.isInteger(stock)||stock<0)) || (active && (price===null || (!preorder && stock===null)))) return json(res,400,{error:'An active product needs a valid price and confirmed ready stock, or an approved pre-order release.'});
-      db.prepare('UPDATE products SET description=?,price_paise=?,stock=?,active=?,options_json=?,updated_at=? WHERE id=?')
-        .run(String(p.description||'').slice(0,2500),price,stock,active?1:0,JSON.stringify(Array.isArray(p.options)?p.options.slice(0,30):[]),now(),id);
-      return json(res,200,{product:productRow(db.prepare('SELECT * FROM products WHERE id=?').get(id))});
+      const row=updateCatalogProduct(db,id,p,{preorder:listingFor(db,id)?.mode==='preorder'});
+      return json(res,200,{product:{...productRow(row),updatedAt:row.updated_at}});
     }
     if (req.method === 'GET' && path === '/api/admin/orders') {
       const orders=db.prepare('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200').all();
-      return json(res,200,{orders:orders.map(o=>({...publicOrder(o),email:JSON.parse(o.shipping_json).email,phone:JSON.parse(o.shipping_json).phone,address:JSON.parse(o.shipping_json),items:db.prepare('SELECT product_name AS name,quantity,unit_price_paise AS unitPricePaise FROM order_items WHERE order_id=?').all(o.id)}))});
+      return json(res,200,{orders:orders.map(o=>({...publicOrder(o),managed:Boolean(db.prepare('SELECT 1 FROM commerce_checkouts WHERE order_id=?').get(o.id)),email:JSON.parse(o.shipping_json).email,phone:JSON.parse(o.shipping_json).phone,address:JSON.parse(o.shipping_json),items:db.prepare('SELECT product_name AS name,quantity,unit_price_paise AS unitPricePaise FROM order_items WHERE order_id=?').all(o.id)}))});
     }
     if (req.method === 'PATCH' && path.startsWith('/api/admin/orders/')) {
       const id=path.slice('/api/admin/orders/'.length); const input=await jsonBody(req,8*1024); const {status}=input;

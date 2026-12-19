@@ -81,3 +81,39 @@ export async function handleInventory({db,req,res,path,json,jsonBody}){
  if(req.method==='POST'&&path==='/api/admin/inventory/stock')return json(res,200,adjustStock(db,await jsonBody(req,8192)));
  return json(res,404,{error:'Inventory route not found.'});
 }
+
+/** Update an existing product without losing omitted fields or bypassing the SKU ledger. */
+export function updateCatalogProduct(db,id,input,{preorder=false}={}){
+ if(!input||typeof input!=='object'||Array.isArray(input))fail(400,'Enter product details.');
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  const row=db.prepare('SELECT * FROM products WHERE id=?').get(id);
+  if(!row)fail(404,'Product not found.');
+  const has=key=>Object.hasOwn(input,key);
+  if(has('expectedUpdatedAt')&&input.expectedUpdatedAt!==row.updated_at)fail(409,'Product changed. Refresh before saving.');
+  if(has('expectedStock')&&input.expectedStock!==row.stock)fail(409,'Stock changed. Refresh before saving.');
+  const numeric=(key,fallback,min)=>{
+   if(!has(key))return fallback;
+   const raw=input[key];
+   if(raw===null||raw==='')return null;
+   if(typeof raw!=='number'&&!(typeof raw==='string'&&/^\d+$/.test(raw)))fail(400,'Enter a valid whole number.');
+   const n=Number(raw);
+   if(!Number.isSafeInteger(n)||n<min)fail(400,'Enter a valid whole number.');
+   return n;
+  };
+  const price=numeric('pricePaise',row.price_paise,1),stock=numeric('stock',row.stock,0);
+  if(has('active')&&typeof input.active!=='boolean')fail(400,'Availability must be true or false.');
+  const active=has('active')?input.active:Boolean(row.active);
+  if(active&&hasSkus(db,id))fail(400,'Publish the individual size SKUs; the parent design cannot be sold separately.');
+  if((skuMetadata(db,id)||hasSkus(db,id))&&stock!==row.stock)fail(409,'Use Inventory to record stock changes with a reason; refresh this product first.');
+  if(active&&(price===null||(!preorder&&stock===null)))fail(400,'An active product needs a valid price and confirmed ready stock, or an approved pre-order release.');
+  if(has('description')&&typeof input.description!=='string')fail(400,'Description must be text.');
+  if(has('options')&&!Array.isArray(input.options))fail(400,'Product options must be a list.');
+  const description=has('description')?input.description.slice(0,2500):row.description;
+  const options=has('options')?JSON.stringify(input.options.slice(0,30)):row.options_json;
+  db.prepare('UPDATE products SET description=?,price_paise=?,stock=?,active=?,options_json=?,updated_at=? WHERE id=?')
+    .run(description,price,stock,active?1:0,options,at(),id);
+  const updated=db.prepare('SELECT * FROM products WHERE id=?').get(id);
+  db.exec('COMMIT');return updated;
+ }catch(error){db.exec('ROLLBACK');throw error;}
+}

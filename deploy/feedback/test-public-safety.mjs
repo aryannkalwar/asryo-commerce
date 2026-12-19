@@ -147,3 +147,11 @@ assert.equal(saved.btn.disabled,true);
 assert.equal(saved.writes(),0);
 assert.equal(saved.raw(),'{broken');
 console.log('Wishlist add/remove, pre-existing entries, invalid storage and count verified.');
+
+for(const path of ['/admin','/admin.html','/admin.js','/inventory.js','/commerce-admin','/commerce-admin.html','/operations-admin','/operations-admin.html','/api/admin/me','/api/admin/products','/api/admin/inventory','/api/admin/commerce','/api/admin/orders']){
+ const response=await request(path);
+ assert.ok(response.status>=400,path+' must not be served on public preview');
+ const post=await request(path,'POST');
+ assert.ok(post.status>=400,path+' write must be blocked on public preview');
+}
+console.log('Public preview does not expose private admin screens, scripts or APIs.');
