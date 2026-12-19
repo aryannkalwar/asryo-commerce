@@ -83,6 +83,24 @@ assert.equal(galleryScript.status,200);
 assert.match(await galleryScript.text(),/showModal/);
 assert.equal((await (await request('/concept-gallery.js','HEAD')).text()).length,0);
 console.log('Premium concept page gallery counts, size guidance, and closed-order presentation verified.');
+for(const path of ['/cart','/checkout']){
+  const response=await request(path);
+  assert.equal(response.status,200,path);
+  assert.match(response.headers.get('x-robots-tag'),/noindex/);
+  const html=await response.text();
+  assert.match(html,/asryo-shopping-edition/);
+  assert.match(html,/Order summary/);
+  assert.match(html,/Not available/);
+  assert.match(html,/No amount is due/);
+  assert.doesNotMatch(html,/<form|name="email"|name="phone"|Place order|Add to bag|Buy now/i);
+  assert.equal((await request(path,'POST')).status,405);
+  assert.equal(await (await request(path,'HEAD')).text(),'');
+}
+assert.match(await (await request('/cart')).text(),/href="\/checkout"/);
+assert.match(await (await request('/checkout')).text(),/Ordering is closed/);
+assert.ok((await request('/api/checkout/quote','POST')).status>=400);
+assert.ok((await request('/api/payments/verify','POST')).status>=400);
+console.log('Premium bag and checkout preview: no data forms, order placement, or payment writes.');
 console.log('Homepage preview, collection links, vote access and checkout safety verified.');
 console.log('Bundled preview pages and their request gates verified.');
 console.log('Bundled logo, lookbook and concept assets verified.');
