@@ -1,10 +1,10 @@
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const box=()=>document.getElementById('adminInventory');
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Inventory request failed');return data;}
-export async function renderInventory(){
+export async function renderInventory({canWrite=false,isCurrent=()=>true}={}){
  box().textContent='Loading confirmed inventory…';
  try{
-  const data=await api('/api/admin/inventory');
+  const data=await api('/api/admin/inventory');if(!isCurrent())return;
   const parents=data.parents.filter(p=>!p.active&&!(p.stock>0));
   const pending=data.skus.filter(s=>s.alert==='unconfirmed').length;
   const low=data.skus.filter(s=>['low_stock','out_of_stock'].includes(s.alert)).length;
@@ -22,9 +22,10 @@ export async function renderInventory(){
   <p>${s.stock===null?'First adjustment establishes a confirmed count; enter 0 with a physical count reference if none are available.':'Enter a change, not the final count. Refresh if another order or adjustment changed stock.'}</p>
   <button type="submit" class="button button-outline">Confirm stock adjustment</button><p class="form-message" role="status"></p></form></article>`).join('')||'<p>No size SKUs created yet.</p>'}</div>
   <details><summary>Latest 100 stock movements</summary>${data.movements.map(m=>`<article class="admin-empty"><strong>${esc(m.sku)} · ${m.delta>0?'+':''}${m.delta}</strong><p>${esc(m.reason.replaceAll('_',' '))} · ${esc(m.reference)}</p><p>Stock after: ${m.stockAfter??'Unknown'} · ${esc(m.createdAt)}</p></article>`).join('')||'<p>No stock movements recorded.</p>'}</details>`;
+  if(!canWrite){box().querySelectorAll('form input,form select,form button').forEach(x=>x.disabled=true);return;}
   document.getElementById('skuCreate').addEventListener('submit',async event=>{
    event.preventDefault();const form=event.currentTarget;const f=new FormData(form);const msg=form.querySelector('[role=status]');const button=form.querySelector('button');button.disabled=true;
-   try{const result=await api('/api/admin/inventory/skus',{...Object.fromEntries(f),reorderPoint:f.get('reorderPoint')===''?null:Number(f.get('reorderPoint'))});await renderInventory();box().prepend(Object.assign(document.createElement('p'),{textContent:result.created?'SKU created unpublished. Set its confirmed price in Products; record stock here.':'This SKU already exists. No duplicate was created.'}));}
+   try{const result=await api('/api/admin/inventory/skus',{...Object.fromEntries(f),reorderPoint:f.get('reorderPoint')===''?null:Number(f.get('reorderPoint'))});await renderInventory({canWrite,isCurrent});box().prepend(Object.assign(document.createElement('p'),{textContent:result.created?'SKU created unpublished. Set its confirmed price in Products; record stock here.':'This SKU already exists. No duplicate was created.'}));}
    catch(error){msg.textContent=error.message;button.disabled=false;}
   });
   for(const form of box().querySelectorAll('[data-stock]')){
@@ -33,8 +34,8 @@ export async function renderInventory(){
     event.preventDefault();const f=new FormData(form),sku=data.skus.find(s=>s.id===form.dataset.stock),msg=form.querySelector('[role=status]'),button=form.querySelector('button');
     const input={productId:sku.id,expectedStock:sku.stock,delta:Number(f.get('delta')),reason:f.get('reason'),note:f.get('note')};
     const key=JSON.stringify(input);if(key!==pendingKey){pendingBody={...input,requestId:crypto.randomUUID()};pendingKey=key;}
-    button.disabled=true;try{await api('/api/admin/inventory/stock',pendingBody);await renderInventory();}catch(error){msg.textContent=error.message;button.disabled=false;}
+    button.disabled=true;try{await api('/api/admin/inventory/stock',pendingBody);await renderInventory({canWrite,isCurrent});}catch(error){msg.textContent=error.message;button.disabled=false;}
    });
   }
- }catch(error){box().textContent=error.message;}
+ }catch(error){if(isCurrent())box().textContent=error.message;}
 }

@@ -259,6 +259,22 @@ try {
   const cookie = login.headers.get('set-cookie')?.split(';')[0];
   assert(cookie, 'admin session cookie is issued');
   const studioHeaders={Origin:base,Cookie:cookie,'Content-Type':'application/json'};
+  // Isolated fixture only: verify admin PATCH never clears options or overwrites a stale count.
+  const originalEditorOptions=openDb.prepare('SELECT options_json FROM products WHERE id=?').get(product.id).options_json;
+  openDb.prepare('UPDATE products SET options_json=?,updated_at=? WHERE id=?').run('["Synthetic retained size"]','catalog-editor-smoke',product.id);
+  const privateProducts=await fetch(base+'/api/admin/products',{headers:{Cookie:cookie}});
+  assert.equal(privateProducts.status,200);
+  const editorProduct=(await privateProducts.json()).products.find(p=>p.id===product.id);
+  assert.equal(editorProduct.updatedAt,'catalog-editor-smoke');
+  const editProduct=body=>fetch(base+'/api/admin/products/'+product.id,{method:'PATCH',headers:studioHeaders,body:JSON.stringify(body)});
+  const savedProduct=await editProduct({description:editorProduct.description,expectedUpdatedAt:editorProduct.updatedAt,expectedStock:3});
+  assert.equal(savedProduct.status,200);
+  assert.deepEqual((await savedProduct.json()).product.options,['Synthetic retained size']);
+  assert.equal((await editProduct({stock:1,expectedUpdatedAt:'catalog-editor-smoke',expectedStock:3})).status,409);
+  assert.equal(openDb.prepare('SELECT stock FROM products WHERE id=?').get(product.id).stock,3);
+  assert.equal((await fetch(base+'/api/admin/products',{method:'PATCH',headers:{Origin:base,'Content-Type':'application/json'},body:'{}'})).status,401);
+  openDb.prepare('UPDATE products SET options_json=? WHERE id=?').run(originalEditorOptions,product.id);
+
   const studioLayer=()=>({text:'ASRYO TEST',ink:'#d4c4a8',artwork:'',x:300,y:290,width:160,rotation:0});
   const studioInput={name:'Smoke design',design:{garment:'hoodie',color:'#222222',fabric:'',gsm:null,printMethod:'',notes:'Test sample only',measurements:{chest:null,length:null,printWidth:null},sides:{front:studioLayer(),back:studioLayer()}}};
   const studioCrossOrigin=await fetch(base+'/api/admin/designs',{method:'POST',headers:{...studioHeaders,Origin:'https://attacker.example'},body:JSON.stringify(studioInput)});
