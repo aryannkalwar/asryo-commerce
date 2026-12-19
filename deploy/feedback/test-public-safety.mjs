@@ -30,17 +30,28 @@ for (const path of ['/api/checkout/orders', '/api/auth/register']) {
   const response = await request(path, 'POST');
   assert.ok(response.status >= 400, `${path} must reject real writes in public preview`);
 }
-for (const asset of ["/assets/asryo-speed-division-front.webp","/assets/asryo-dream-front.webp","/assets/shadowbound-front.webp","/assets/asryo-black-monogram.webp","/assets/asryo-metallic-wordmark.webp","/assets/asryo-drop-001-lookbook.webp","/assets/asryo-dream-back.webp","/assets/shadowbound-back.webp"]) {
+for (const asset of ["/assets/asryo-speed-division-front.webp","/assets/asryo-dream-front.webp","/assets/shadowbound-front.webp","/assets/asryo-black-monogram.webp","/assets/asryo-metallic-wordmark.webp","/assets/asryo-drop-001-lookbook.webp","/assets/asryo-dream-back.webp","/assets/shadowbound-back.webp","/assets/asryo-speed-division-back.webp","/assets/shadowbound-chest-detail.webp","/assets/shadowbound-label-detail.webp","/assets/shadowbound-artwork-detail.webp","/assets/shadowbound-sleeve-detail.webp","/assets/asryo-black-favicon.png","/assets/asryo-beyond-ordinary-celestial.webp","/assets/asryo-essential-front.webp","/assets/asryo-essential-back.webp","/assets/asryo-minimal-front.webp","/assets/asryo-minimal-back.webp","/assets/asryo-vision-front.webp","/assets/asryo-vision-back.webp","/assets/asryo-ascend-front.webp","/assets/asryo-ascend-back.webp","/assets/asryo-midnight-front.webp","/assets/asryo-midnight-back.webp","/assets/asryo-rebel-front.webp","/assets/asryo-rebel-back.webp","/assets/asryo-static-front.webp","/assets/asryo-static-back.webp","/assets/asryo-eclipse-front.webp","/assets/asryo-eclipse-back.webp","/assets/asryo-after-hours-front.webp","/assets/asryo-after-hours-back.webp","/assets/asryo-origin-limited-front.webp","/assets/asryo-origin-limited-back.webp"]) {
   const response = await request(asset);
   assert.equal(response.status, 200, asset);
-  assert.equal(response.headers.get('content-type'), 'image/webp', asset);
+  assert.equal(response.headers.get('content-type'), asset.endsWith('.png')?'image/png':'image/webp', asset);
   const bytes = Buffer.from(await response.arrayBuffer());
-  assert.equal(bytes.subarray(0,4).toString(), 'RIFF', asset);
-  assert.equal(bytes.subarray(8,12).toString(), 'WEBP', asset);
+  if(asset.endsWith('.png')) assert.equal(bytes.subarray(1,4).toString(), 'PNG', asset);
+  else { assert.equal(bytes.subarray(0,4).toString(), 'RIFF', asset); assert.equal(bytes.subarray(8,12).toString(), 'WEBP', asset); }
   assert.ok(bytes.length > 100, asset);
   const head = await request(asset, 'HEAD');
   assert.equal(head.status, 200, asset);
   assert.equal((await head.arrayBuffer()).byteLength, 0, asset);
 }
+for(const path of ["/speed-division.html","/dream-future.html","/shadowbound.html","/design-archive.html","/policies.html","/preorders.html","/track.html","/product.css","/shadowbound-gallery.js","/policies.js","/preorders.js","/track.js"]){
+  const response=await request(path);
+  assert.equal(response.status,200,path);
+  assert.match(response.headers.get('x-robots-tag'),/noindex/);
+  if(path.endsWith('.html')) assert.match(await response.text(),/COLLECTION PREVIEW/);
+  assert.equal((await request(path,'POST')).status,405);
+  const head=await request(path,'HEAD');
+  assert.equal(head.status,200,path);
+  assert.equal(await head.text(),'');
+}
+console.log('Bundled preview pages and their request gates verified.');
 console.log('Bundled logo, lookbook and concept assets verified.');
 console.log('Public Worker: closed commerce, canonical redirect, robots, sitemap and HEAD responses verified.');

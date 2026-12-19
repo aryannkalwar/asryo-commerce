@@ -37,7 +37,13 @@ export default {async fetch(req,env,ctx){
   const url=new URL(req.url),p=url.pathname;
   if(url.hostname!=='asryo.com')return storefront.fetch(req,env,ctx);
   try{
-    if(Object.hasOwn(assets,p)&&['GET','HEAD'].includes(req.method))return new Response(req.method==='HEAD'?null:Uint8Array.from(atob(assets[p]),c=>c.charCodeAt(0)),{headers:{...security,'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'}});
+    if(Object.hasOwn(assets,p)&&['GET','HEAD'].includes(req.method))return new Response(req.method==='HEAD'?null:Uint8Array.from(atob(assets[p]),c=>c.charCodeAt(0)),{headers:{...security,'Content-Type':p.endsWith('.png')?'image/png':'image/webp','Cache-Control':'public, max-age=86400'}});
+    if(Object.hasOwn(previewPages,p)){
+      if(!['GET','HEAD'].includes(req.method))return new Response('Method not allowed',{status:405,headers:{...security,Allow:'GET, HEAD'}});
+      const type=p.endsWith('.css')?'text/css; charset=utf-8':p.endsWith('.js')?'text/javascript; charset=utf-8':'text/html; charset=utf-8';
+      const body=type.startsWith('text/html')?previewPages[p].replace(/<body(?:\s[^>]*)?>/i,m=>m+'<div role="status" style="background:#f5dfae;color:#181818;text-align:center;padding:12px;font:600 14px Arial,sans-serif">DROP 001 — COLLECTION PREVIEW. Online orders and customer accounts are not open yet.</div>'):previewPages[p];
+      return new Response(req.method==='HEAD'?null:body,{headers:{...security,'Content-Type':type,'X-Robots-Tag':'noindex, nofollow'}});
+    }
     if(p==='/api/design-vote')return await vote(req,env);
     if(Object.hasOwn(pages,p)){
       if(!['GET','HEAD'].includes(req.method))return new Response('Method not allowed',{status:405,headers:{...security,Allow:'GET, HEAD'}});
