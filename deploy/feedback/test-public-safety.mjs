@@ -66,6 +66,23 @@ assert.doesNotMatch(html,/homeEarlyEmail/);
 assert.match(html,/https:\/\/asryo\.com\//);
 const js=await request('/homepage-editorial.js');
 assert.match(await js.text(),/setLink\(hero,'Explore DROP 001','#featured'\)/);
+for(const [slug,count] of [['speed-division',2],['dream-future',2],['shadowbound',6]]){
+  const response=await request('/'+slug+'.html');
+  assert.equal(response.status,200);
+  const html=await response.text();
+  assert.match(html,/asryo-pdp-edition/);
+  assert.match(html,/Design preview — not for sale/);
+  assert.match(html,/Size &amp; fit guide/);
+  assert.match(html,/href="\/vote"/);
+  assert.match(html,/concept-gallery\.js/);
+  assert.equal([...html.matchAll(/data-photo="/g)].length,count);
+  assert.doesNotMatch(html,/Add to cart|Buy now|type="email"/i);
+}
+const galleryScript=await request('/concept-gallery.js');
+assert.equal(galleryScript.status,200);
+assert.match(await galleryScript.text(),/showModal/);
+assert.equal((await (await request('/concept-gallery.js','HEAD')).text()).length,0);
+console.log('Premium concept page gallery counts, size guidance, and closed-order presentation verified.');
 console.log('Homepage preview, collection links, vote access and checkout safety verified.');
 console.log('Bundled preview pages and their request gates verified.');
 console.log('Bundled logo, lookbook and concept assets verified.');
