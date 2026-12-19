@@ -30,4 +30,17 @@ for (const path of ['/api/checkout/orders', '/api/auth/register']) {
   const response = await request(path, 'POST');
   assert.ok(response.status >= 400, `${path} must reject real writes in public preview`);
 }
+for (const asset of ["/assets/asryo-speed-division-front.webp","/assets/asryo-dream-front.webp","/assets/shadowbound-front.webp","/assets/asryo-black-monogram.webp","/assets/asryo-metallic-wordmark.webp","/assets/asryo-drop-001-lookbook.webp","/assets/asryo-dream-back.webp","/assets/shadowbound-back.webp"]) {
+  const response = await request(asset);
+  assert.equal(response.status, 200, asset);
+  assert.equal(response.headers.get('content-type'), 'image/webp', asset);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.equal(bytes.subarray(0,4).toString(), 'RIFF', asset);
+  assert.equal(bytes.subarray(8,12).toString(), 'WEBP', asset);
+  assert.ok(bytes.length > 100, asset);
+  const head = await request(asset, 'HEAD');
+  assert.equal(head.status, 200, asset);
+  assert.equal((await head.arrayBuffer()).byteLength, 0, asset);
+}
+console.log('Bundled logo, lookbook and concept assets verified.');
 console.log('Public Worker: closed commerce, canonical redirect, robots, sitemap and HEAD responses verified.');
