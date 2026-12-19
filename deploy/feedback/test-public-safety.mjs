@@ -52,6 +52,21 @@ for(const path of ["/speed-division.html","/dream-future.html","/shadowbound.htm
   assert.equal(head.status,200,path);
   assert.equal(await head.text(),'');
 }
+const home=await request('/');
+assert.equal(home.status,200);
+const html=await home.text();
+assert.match(html,/asryo-home-edition/);
+assert.match(html,/SHADOWBOUND — DESIGN CONCEPT/);
+assert.match(html,/id="launchNav" href="#featured"/);
+assert.match(html,/id="heroPrimary" href="#featured"/);
+assert.match(html,/href="\/vote"/);
+assert.match(html,/COLLECTION PREVIEW/);
+assert.match(html,/id="checkoutOpen" type="button" disabled/);
+assert.doesNotMatch(html,/homeEarlyEmail/);
+assert.match(html,/https:\/\/asryo\.com\//);
+const js=await request('/homepage-editorial.js');
+assert.match(await js.text(),/setLink\(hero,'Explore DROP 001','#featured'\)/);
+console.log('Homepage preview, collection links, vote access and checkout safety verified.');
 console.log('Bundled preview pages and their request gates verified.');
 console.log('Bundled logo, lookbook and concept assets verified.');
 console.log('Public Worker: closed commerce, canonical redirect, robots, sitemap and HEAD responses verified.');
