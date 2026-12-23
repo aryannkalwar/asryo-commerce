@@ -403,7 +403,11 @@ async function handle(req, res) {
       const input=await jsonBody(req,1024);
       const token=String(input?.token||'');
       if(!/^[a-f0-9]{64}$/.test(token)) return json(res,400,{error:'Invalid unsubscribe link.'});
-      db.prepare('UPDATE early_access SET unsubscribed_at=?,verified_at=NULL,verify_token_hash=NULL,verify_expires_at=NULL WHERE unsubscribe_token_hash=?').run(now(),hash(token));
+      const tokenHash=hash(token);
+      const match=db.prepare('SELECT unsubscribed_at FROM early_access WHERE unsubscribe_token_hash=?').get(tokenHash);
+      // Only confirm a withdrawal that happened. A link replaced by a newer signup must not claim success.
+      if(!match) return json(res,400,{error:'This cancellation link is no longer valid. Use the link from your most recent signup.'});
+      if(!match.unsubscribed_at) db.prepare('UPDATE early_access SET unsubscribed_at=?,verified_at=NULL,verify_token_hash=NULL,verify_expires_at=NULL WHERE unsubscribe_token_hash=?').run(now(),tokenHash);
       return json(res,200,{message:'You have been unsubscribed from ASRYO launch updates.'});
     }
 

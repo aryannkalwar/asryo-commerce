@@ -181,6 +181,10 @@ try {
   const cancelToken=new URL(interest.cancelUrl,base).searchParams.get('token');
   const withdraw=await fetch(base+'/api/early-access/unsubscribe',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({token:cancelToken})});
   assert.equal(withdraw.status,200,'pending research request can be withdrawn securely');
+  const withdrawAgain=await fetch(base+'/api/early-access/unsubscribe',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({token:cancelToken})});
+  assert.equal(withdrawAgain.status,200,'repeating a valid withdrawal still confirms it');
+  const unknownWithdraw=await fetch(base+'/api/early-access/unsubscribe',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({token:'a'.repeat(64)})});
+  assert.equal(unknownWithdraw.status,400,'an unknown or replaced cancellation link is not reported as a withdrawal');
   const unauthorizedWaitlist=await fetch(base+'/api/admin/early-access');
   assert.equal(unauthorizedWaitlist.status,401,'early-access contact list is admin-only');
   const unsubWrongOrigin=await fetch(base+'/api/early-access/unsubscribe',{method:'POST',headers:{Origin:'https://attacker.example','Content-Type':'application/json'},body:'{}'});
