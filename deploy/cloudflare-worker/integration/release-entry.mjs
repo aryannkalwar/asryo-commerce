@@ -1,13 +1,18 @@
 // ASRYO release layer for the live Cloudflare Worker (asryo-public-storefront).
-// It wraps the v53 entry chain (signature-gallery-entry.mjs) without changing any of its modules,
-// and applies only the accessibility fixes verified on staging:
-//   1. Section labels (.eyebrow) on the light homepage sections reach 4.5:1 contrast.
+// It wraps the v53 entry chain (signature-gallery-entry.mjs) without changing any of its modules.
+// Homepage (GET / on asryo.com, HTML):
+//   1. Section labels (.eyebrow) on the light sections reach 4.5:1 contrast.
 //   2. The six "View full image" links get distinct accessible names.
-// Everything else passes through untouched: other paths, other methods, other hosts,
-// non-HTML responses, and any homepage whose markup no longer matches (fail open).
+//   3. The "Find your expression" grid (#collection), which repeats the six campaign designs
+//      already in the hero selector, is removed; links to #collection go to the Signature Six.
+// Customer-information pages (/contact, /shipping-policy, /returns, /privacy, /terms):
+//   served in the homepage style with the approved wording unchanged (policy-pages.mjs).
+// Everything else passes through untouched, and any homepage whose markup no longer matches a
+// step is served without that step (fail open).
 import base from './signature-gallery-entry.mjs';
+import { renderPolicy } from './policy-pages.mjs';
 
-export const RELEASE_ID = 'cf-integration-20261224';
+export const RELEASE_ID = 'cf-integration-20261224b';
 
 const NAMES = {
   'core-logo': 'Core Logo', motion: 'Motion', balance: 'Balance',
@@ -30,13 +35,30 @@ export function transformHome(html) {
       ? `${open}View full image<span class="six-sr"> of ${NAMES[key]}</span> ↗${close}`
       : m,
   );
+  out = removeRepeatedGrid(out);
   return out;
+}
+
+// Removes <section ... id="collection" ...>…</section> only when it contains no nested section.
+export function removeRepeatedGrid(html) {
+  const start = html.search(/<section\b[^>]*\bid="collection"[^>]*>/);
+  if (start < 0) return html;
+  const end = html.indexOf('</section>', start);
+  if (end < 0 || html.slice(start + 8, end).includes('<section')) return html;
+  if (!html.includes('id="edits"')) return html;
+  return (html.slice(0, start) + html.slice(end + 10)).replace(/href="#collection"/g, 'href="#edits"');
 }
 
 export function makeHandler(inner) {
   return {
     async fetch(req, env, ctx) {
       const u = new URL(req.url);
+      if (u.hostname === 'asryo.com' && ['GET', 'HEAD'].includes(req.method)) {
+        const page = renderPolicy(u.pathname.replace(/\/$/, '') || '/');
+        if (page) return new Response(req.method === 'HEAD' ? null : page, { headers: {
+          'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, must-revalidate',
+          'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'SAMEORIGIN' } });
+      }
       const res = await inner.fetch(req, env, ctx);
       if (u.hostname !== 'asryo.com' || u.pathname !== '/' || req.method !== 'GET' || !res.ok
         || !res.headers.get('content-type')?.includes('text/html')) return res;

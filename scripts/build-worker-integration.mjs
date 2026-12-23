@@ -8,13 +8,14 @@ import {createHash} from 'node:crypto';
 
 const sha=t=>createHash('sha256').update(t,'utf8').digest('hex');
 const release=await readFile('deploy/cloudflare-worker/integration/release-entry.mjs','utf8');
+const policy=await readFile('deploy/cloudflare-worker/integration/policy-pages.mjs','utf8');
 const previewEntry=await readFile('deploy/cloudflare-worker/preview/preview-entry.mjs','utf8');
 const qaHtml=await readFile('scripts/qa/worker-check.html','utf8');
 const qaPage=`export const QA_PAGE=${JSON.stringify(qaHtml)};\n`;
 
 const out={
-  release:{mainModule:'release-entry.mjs',modules:{'release-entry.mjs':release}},
-  preview:{mainModule:'preview-entry.mjs',modules:{'release-entry.mjs':release,'preview-entry.mjs':previewEntry,'qa-page.mjs':qaPage}},
+  release:{mainModule:'release-entry.mjs',modules:{'release-entry.mjs':release,'policy-pages.mjs':policy}},
+  preview:{mainModule:'preview-entry.mjs',modules:{'release-entry.mjs':release,'policy-pages.mjs':policy,'preview-entry.mjs':previewEntry,'qa-page.mjs':qaPage}},
 };
 await mkdir('deploy/cloudflare-worker/build',{recursive:true});
 for(const [k,v] of Object.entries(out)){

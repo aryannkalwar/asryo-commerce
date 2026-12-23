@@ -6,7 +6,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const HOME = `<!doctype html><html><head><title>ASRYO</title></head><body><main id="main">
-<section id="collection"><p class="eyebrow">THE FIRST EDIT</p></section>
+<section class="hero"><a href="#collection">Explore the drop</a></section><section id="edits">six</section>
+<section class="shell collection section" id="collection"><p class="eyebrow">THE FIRST EDIT</p><article>Shadowbound</article></section><section id="journal"><p class="eyebrow">CRAFT</p></section>
 <div class="six-grid">${['core-logo','motion','balance','bloom','horizon','shadows'].map(k=>`<figure><a href="/assets/signature-gallery-v1/${k}.webp" aria-label="Open">x</a><p class="six-full"><a href="/assets/signature-gallery-v1/${k}.webp">View full image ↗</a></p></figure>`).join('')}</div>
 </main></body></html>`;
 
@@ -14,6 +15,7 @@ async function load(){
   const dir=await mkdtemp(join(tmpdir(),'asryo-cf-'));
   await cp('deploy/cloudflare-worker/integration/release-entry.mjs',join(dir,'release-entry.mjs'));
   await cp('deploy/cloudflare-worker/preview/preview-entry.mjs',join(dir,'preview-entry.mjs'));
+  await cp('deploy/cloudflare-worker/integration/policy-pages.mjs',join(dir,'policy-pages.mjs'));
   await writeFile(join(dir,'qa-page.mjs'),'export const QA_PAGE="<p>qa</p>";');
   await writeFile(join(dir,'signature-gallery-entry.mjs'),`
     export const calls=[];
@@ -81,7 +83,9 @@ test('preview robots.txt disallows everything', async()=>{
 });
 test('release layer imports only the v53 entry module', async()=>{
   const src=await readFile('deploy/cloudflare-worker/integration/release-entry.mjs','utf8');
-  assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs']);
+  assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs','./policy-pages.mjs']);
+  const pol=await readFile('deploy/cloudflare-worker/integration/policy-pages.mjs','utf8');
+  assert.ok(!/fetch\(|import /.test(pol),'policy pages make no requests and import nothing');
   assert.ok(!/fetch\(\s*['"`]http/.test(src),'no outbound requests');
 });
 test('preview presents its own origin as asryo.com on posts and strips cookie domains', async()=>{
@@ -96,4 +100,33 @@ test('preview presents its own origin as asryo.com on posts and strips cookie do
 test('a foreign origin is passed through unchanged (still refused by the vote handler)', async()=>{
   const r=await m.preview.default.fetch(new Request('https://p.workers.dev/api/design-vote',{method:'POST',headers:{origin:'https://evil.example'},body:'{}'}),{},{});
   assert.equal((await r.json()).origin,'https://evil.example');
+});
+test('repeated campaign grid is removed and its links point to the Signature Six', ()=>{
+  const out=m.release.transformHome(HOME);
+  assert.ok(!out.includes('id="collection"'));
+  assert.ok(!out.includes('href="#collection"'));
+  assert.ok(out.includes('href="#edits"'));
+  assert.ok(out.includes('id="journal"')&&out.includes('id="edits"'));
+});
+test('grid removal fails open on nested or unexpected markup', ()=>{
+  const nested='<section id="edits"></section><section id="collection"><section>x</section></section>';
+  assert.equal(m.release.removeRepeatedGrid(nested),nested);
+  const noEdits='<section id="collection">x</section>';
+  assert.equal(m.release.removeRepeatedGrid(noEdits),noEdits);
+});
+test('policy pages render approved wording in the homepage frame', async()=>{
+  for(const [path,h1,phrase] of [['/contact','Contact ASRYO.','Customer support details are being confirmed'],['/shipping-policy','Shipping &amp; delivery.','We do not fabricate dispatch or delivery updates.'],['/returns','Returns &amp; refunds.','Statutory consumer rights apply.'],['/privacy','Your privacy.','We do not sell your details.'],['/terms','Terms &amp; conditions.','not offers of ready stock']]){
+    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),{},{});
+    const html=await r.text();
+    assert.equal(r.status,200,path);
+    assert.ok(html.includes(`<h1>${h1}</h1>`),path+' h1');
+    assert.ok(html.includes(phrase),path+' wording');
+    assert.ok(html.includes('/asryo-flagship.css')&&html.includes('class="nav shell"'),path+' frame');
+    assert.ok(!/SHOP ALL|\/cart|\/hoodies|₹|INR \d/.test(html),path+' no shop links or prices');
+    assert.equal(r.headers.get('x-content-type-options'),'nosniff');
+  }
+  const head=await m.release.default.fetch(new Request('https://asryo.com/terms/',{method:'HEAD'}),{},{});
+  assert.equal(head.status,200); assert.equal(await head.text(),'');
+  const other=await m.release.default.fetch(new Request('https://preview.example/contact'),{},{});
+  assert.equal(await other.text(),'bare base');
 });
