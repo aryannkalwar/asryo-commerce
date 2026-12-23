@@ -18,6 +18,7 @@ import { initCommerce, storeReadiness, publicCatalogue, listingFor, saveListing,
   deliverNotifications, reconcilePayment, expirePendingOrders } from './commerce.mjs';
 import {startBackups,backupState} from './backups.mjs';
 import {initOperations,staffCan,handleOperations} from './operations.mjs';
+import {runTransaction} from './db-transaction.mjs';
 
 const scrypt = promisify(scryptCallback);
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -581,8 +582,7 @@ async function handle(req, res) {
       const order=db.prepare('SELECT status,payment_status,payment_method FROM orders WHERE id=?').get(id);
       if(!order) return json(res,404,{error:'Order not found.'});
       if(!transitions[order.status]?.includes(status)) return json(res,400,{error:'This order status change is not allowed.'});
-      db.exec('BEGIN IMMEDIATE');
-      try {
+      runTransaction(db,()=>{
         db.prepare('UPDATE orders SET status=?,payment_status=?,updated_at=? WHERE id=?')
           .run(status,status==='delivered' && order.payment_method==='cash_on_delivery'?'collected':status==='cancelled'?'cancelled':order.payment_status,now(),id);
         if(status==='cancelled') {
@@ -591,8 +591,7 @@ async function handle(req, res) {
             if(skuMetadata(db,item.product_id))recordStockMovement(db,{id:`cancel:${id}:${item.product_id}`,productId:item.product_id,delta:item.quantity,reason:'order_cancelled',reference:id});
           }
         }
-        db.exec('COMMIT');
-      } catch(error) { db.exec('ROLLBACK'); throw error; }
+        });
       return json(res,200,{ok:true});
     }
 

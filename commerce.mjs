@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { skuMetadata, hasSkus, recordStockMovement } from './inventory.mjs';
 import {confirmedUnitCost,couponDiscount} from './operations.mjs';
+import {runTransaction} from './db-transaction.mjs';
 
 const fail = (status, message) => { throw Object.assign(new Error(message), {status}); };
 const at = () => new Date().toISOString();
@@ -247,8 +248,7 @@ export async function createCheckout(db, input, key, customer, env = process.env
   }
   const seed = randomBytes(32).toString('hex'), id = randomUUID();
   let result;
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  runTransaction(db,()=>{
     // Prices, approval revisions, physical stock and pre-order capacity are checked under the same write lock.
     result = quote(db,input,env,true);
     db.prepare(`INSERT INTO orders(id,customer_id,public_token_hash,status,payment_status,payment_method,total_paise,shipping_paise,currency,shipping_json,created_at,updated_at)
@@ -265,8 +265,7 @@ export async function createCheckout(db, input, key, customer, env = process.env
     if(result.couponCode)db.prepare('INSERT INTO ops_coupon_redemptions(order_id,code,discount_paise) VALUES(?,?,?)').run(id,result.couponCode,result.discountPaise);
     audit(db,id,'order_created',{paymentMethod:result.paymentMethod,preorderConsent:input.preorderConsent===true});
     if (result.paymentMethod==='cash_on_delivery') queue(db,id,'confirmed');
-    db.exec('COMMIT');
-  } catch(error) {db.exec('ROLLBACK');throw error;}
+    });
   if (result.paymentMethod === 'razorpay') {
     try {
       const gatewayOrder = await gatewayRequest(env,'/orders',{method:'POST',body:JSON.stringify({amount:result.totalPaise,currency:'INR',receipt:id,notes:{asryo_order_id:id}})},fetcher);
@@ -293,14 +292,12 @@ export async function reconcilePayment(db,orderId,gatewayOrderId,env=process.env
   if(remote.id!==gatewayOrderId || remote.receipt!==orderId || remote.amount!==order.total_paise || remote.currency!=='INR')fail(409,'Provider receipt, amount or currency does not match.');
   const payments=await gatewayRequest(env,'/orders/'+gatewayOrderId+'/payments',{},fetcher);
   if(!Array.isArray(payments.items))fail(502,'Provider payments could not be reconciled.');
-  db.exec('BEGIN IMMEDIATE');
-  try{
+  runTransaction(db,()=>{
     db.prepare("UPDATE commerce_checkouts SET gateway_order_id=?,gateway_state='ready' WHERE order_id=?").run(gatewayOrderId,orderId);
     for(const entity of payments.items.filter(x=>x.status==='captured')){
       if(entity.order_id!==gatewayOrderId)fail(409,'Payment order mismatch.');capturedPayment(db,entity);
     }
-    audit(db,orderId,'provider_reconciled');db.exec('COMMIT');
-  }catch(error){db.exec('ROLLBACK');throw error;}
+    audit(db,orderId,'provider_reconciled');});
   return {ok:true};
 }
 
@@ -329,8 +326,7 @@ export async function verifyCheckoutPayment(db, input, env = process.env, fetche
   if (!secretEqual(expected,input.razorpay_signature)) fail(400,'Payment signature is invalid.');
   const entity = await gatewayRequest(env,'/payments/'+input.razorpay_payment_id,{},fetcher);
   if (entity.order_id!==checkout.gateway_order_id) fail(400,'Payment belongs to a different order.');
-  db.exec('BEGIN IMMEDIATE');
-  try {capturedPayment(db,entity);db.exec('COMMIT');} catch(error){db.exec('ROLLBACK');throw error;}
+  runTransaction(db,()=>{capturedPayment(db,entity);});
   return {verified:true};
 }
 export function processWebhook(db, raw, signature, eventId, env = process.env) {
@@ -340,10 +336,9 @@ export function processWebhook(db, raw, signature, eventId, env = process.env) {
   if (!/^[A-Za-z0-9_-]{1,150}$/.test(eventId || '')) fail(400,'A webhook event ID is required.');
   let event;try{event=JSON.parse(raw.toString('utf8'));}catch{fail(400,'Invalid webhook payload.');}
   const payloadHash = digest(raw);
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  return runTransaction(db,()=>{
     const duplicate = db.prepare('SELECT payload_hash FROM commerce_webhooks WHERE event_id=?').get(eventId);
-    if (duplicate) {if(duplicate.payload_hash!==payloadHash)fail(409,'Webhook ID conflicts with an earlier payload.');db.exec('COMMIT');return {received:true,replayed:true};}
+    if (duplicate) {if(duplicate.payload_hash!==payloadHash)fail(409,'Webhook ID conflicts with an earlier payload.');return {received:true,replayed:true};}
     const entity = event.payload?.payment?.entity;
     if (['payment.captured','order.paid'].includes(event.event) && entity) {
       if (!capturedPayment(db,entity)) fail(409,'Payment order has not been reconciled yet. Retry this event.');
@@ -369,8 +364,8 @@ export function processWebhook(db, raw, signature, eventId, env = process.env) {
       }
     }
     db.prepare('INSERT INTO commerce_webhooks VALUES(?,?,?,?)').run(eventId,payloadHash,text(event.event,100),at());
-    db.exec('COMMIT');return {received:true,replayed:false};
-  } catch(error){db.exec('ROLLBACK');throw error;}
+    return {received:true,replayed:false};
+  });
 }
 
 function releaseReservation(db, checkout) {
@@ -388,8 +383,7 @@ export function updateOrder(db, orderId, input, actor = 'admin') {
   const checkout = db.prepare('SELECT * FROM commerce_checkouts WHERE order_id=?').get(orderId);
   if (!checkout) return null; // Historical orders retain their existing, restricted handler.
   const status = text(input.status,30);
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  return runTransaction(db,()=>{
     const order = db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
     if (!transitions[order.status]?.includes(status)) fail(400,'This order status change is not allowed.');
     if (actor==='customer' && !['cancelled','return_requested'].includes(status)) fail(403,'This action requires ASRYO staff.');
@@ -409,8 +403,8 @@ export function updateOrder(db, orderId, input, actor = 'admin') {
     if(status==='delivered' && order.payment_method==='cash_on_delivery') payment='collected';
     db.prepare('UPDATE orders SET status=?,payment_status=?,updated_at=? WHERE id=?').run(status,payment,at(),orderId);
     audit(db,orderId,'status_changed',{from:order.status,to:status,actor});queue(db,orderId,status);
-    db.exec('COMMIT');return {ok:true};
-  }catch(error){db.exec('ROLLBACK');throw error;}
+    return {ok:true};
+  });
 }
 export function expirePendingOrders(db,now=new Date()){
   const cutoff=new Date(now.getTime()-30*60*1000).toISOString();
@@ -430,8 +424,7 @@ export async function refundOrder(db, orderId, reason, env = process.env, fetche
   const entity = await gatewayRequest(env,`/payments/${checkout.gateway_payment_id}/refund`,{method:'POST',headers:{'X-Refund-Idempotency':refund.request_id},body:JSON.stringify({amount:refund.amount_paise,notes:{asryo_order_id:orderId,reason:refund.reason}})},fetcher);
   if(!/^rfnd_[A-Za-z0-9]+$/.test(entity.id||'') || entity.payment_id!==checkout.gateway_payment_id || entity.amount!==order.total_paise)fail(502,'Refund response requires reconciliation.');
   const state=entity.status==='processed'?'processed':'pending';
-  db.exec('BEGIN IMMEDIATE');
-  try{db.prepare('UPDATE commerce_refunds SET gateway_refund_id=?,state=?,updated_at=? WHERE order_id=?').run(entity.id,state,at(),orderId);db.prepare('UPDATE orders SET payment_status=?,updated_at=? WHERE id=?').run(state==='processed'?'refunded':'refund_pending',at(),orderId);audit(db,orderId,'refund_'+state);db.exec('COMMIT');}catch(error){db.exec('ROLLBACK');throw error;}
+  runTransaction(db,()=>{db.prepare('UPDATE commerce_refunds SET gateway_refund_id=?,state=?,updated_at=? WHERE order_id=?').run(entity.id,state,at(),orderId);db.prepare('UPDATE orders SET payment_status=?,updated_at=? WHERE id=?').run(state==='processed'?'refunded':'refund_pending',at(),orderId);audit(db,orderId,'refund_'+state);});
   return {state};
 }
 export function orderDetail(db, order) {

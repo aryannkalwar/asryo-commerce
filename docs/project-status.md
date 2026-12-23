@@ -51,7 +51,31 @@ Node + SQLite, built for Railway). Its tests pass locally with mocked email and 
 
 "Partial" here means implemented and tested locally, but not deployed or connected to the storefront.
 
-## 4. Consolidation: decision needed
+## 4. Consolidation: decision made (24 Dec): move the backend to Cloudflare
+
+Owner replied "yes" to the recommendation (B). Design: one Durable Object with built-in SQLite holds the
+commerce database. It is synchronous, single-threaded and transactional like the current SQLite, so the
+business modules run unchanged. Plain D1 was ruled out because it has no interactive transactions, which the
+checkout, webhook and stock code relies on.
+
+Step 1 done (commit below):
+- `db-transaction.mjs`: the ten `BEGIN … COMMIT/ROLLBACK` blocks now go through `runTransaction()`. Node
+  behaviour is identical: commerce 20/20, inventory 2/2, operations 10/10, customer flow, early access 34/34,
+  `npm run check`.
+- `cloudflare/do-sqlite.mjs`: a node:sqlite-compatible adapter over Durable Object SQLite. Probed in workerd:
+  foreign keys enforced, rollback on error, multi-statement scripts, upserts, `PRAGMA table_info`; explicit
+  `BEGIN` refused.
+- `cloudflare/test/run-workerd-tests.mjs`: runs the unchanged test files in Cloudflare's runtime (Miniflare 4).
+  **32/32 pass** on Durable Object SQLite.
+
+Next steps:
+1. Split `server.mjs` into an app factory, so the routes run on Node and in a Worker.
+2. Add a Worker and Durable Object entry, then deploy an isolated preview backend: its own Durable Object, no production data, ordering off.
+3. Point the preview storefront's `/api/*` at it.
+4. Build the shop pages in the premium frame.
+5. Razorpay test mode (owner keys as secrets) and a Shiprocket module against a mock.
+
+Previous options, for the record:
 
 The backend needs a host before §3 can be finished end to end. Two options:
 

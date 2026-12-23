@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {runTransaction} from './db-transaction.mjs';
 
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const at=()=>new Date().toISOString();
@@ -74,7 +75,7 @@ function record(db,actor,action,type,id,details={}){
 }
 const owner=actor=>{if(actor.role!=='owner')fail(403,'Only the ASRYO owner can approve this action.');};
 function checkRevision(row,input){if((row?.revision||0)!==input.expectedRevision)fail(409,'This record changed. Refresh before saving.');}
-function tx(db,fn){db.exec('BEGIN IMMEDIATE');try{const value=fn();db.exec('COMMIT');return value;}catch(error){db.exec('ROLLBACK');throw error;}}
+function tx(db,fn){return runTransaction(db,fn);}
 export function supplierSave(db,input,actor){
  const id=input.id?str(input.id,100):randomUUID(),name=str(input.name,150),email=str(input.email,254).toLowerCase();
  if(name.length<2||(email&&!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)))fail(400,'Enter a supplier name and a valid email if provided.');
