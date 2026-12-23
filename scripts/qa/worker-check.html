@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>ASRYO Worker QA</title>
+<style>
+body{font:13px/1.5 system-ui,sans-serif;margin:16px;background:#fff;color:#111}
+.frames{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+iframe{border:1px solid #999;background:#fff}
+pre{white-space:pre-wrap;word-break:break-word;background:#f4f4f4;padding:10px}
+</style>
+</head>
+<body>
+<h1>ASRYO Worker QA (preview only)</h1>
+<p>Loads each page in a same-origin frame at desktop and phone widths, records JavaScript errors, console errors and warnings and failed resources, checks links, overflow and headings, and on the homepage checks label contrast and link names. Not part of the release.</p>
+<div id="summary">Running…</div>
+<div class="frames" id="frames"></div>
+<pre id="out"></pre>
+<script>
+const VIEWPORTS=[{name:'desktop',w:1440,h:900},{name:'mobile',w:390,h:844}];
+const PAGES=(new URLSearchParams(location.search).get('pages')||'/,/contact,/shipping-policy,/returns,/vote,/wishlist').split(',');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const linkCache={};
+
+function hook(win,log){
+  win.addEventListener('error',e=>{
+    if(e.target&&e.target!==win){const t=e.target;log.resourceErrors.push((t.tagName||'?')+' '+(t.src||t.href||''));}
+    else log.jsErrors.push(String(e.message)+' @ '+(e.filename||'')+':'+(e.lineno||''));
+  },true);
+  win.addEventListener('unhandledrejection',e=>log.jsErrors.push('unhandledrejection: '+String(e.reason&&e.reason.message||e.reason)));
+  for(const level of ['error','warn']){
+    const orig=win.console[level].bind(win.console);
+    win.console[level]=(...a)=>{log.console.push(level+': '+a.map(x=>String(x&&x.message||x)).join(' '));orig(...a);};
+  }
+}
+function rgb(s){const m=s.match(/[\d.]+/g);return m?m.slice(0,4).map(Number):[0,0,0,0];}
+function lum([r,g,b]){const f=v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4};return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);}
+function contrast(el,w){
+  const fg=rgb(w.getComputedStyle(el).color);let n=el,bg=null;
+  while(n&&n.nodeType===1){const c=rgb(w.getComputedStyle(n).backgroundColor);if(c.length<4||c[3]>0.9){bg=c;break;}if(w.getComputedStyle(n).backgroundImage!=='none')return null;n=n.parentElement;}
+  bg=bg||[255,255,255];const a=lum(fg),b=lum(bg);return Math.round(((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05))*100)/100;
+}
+
+async function runViewport(vp,page){
+  const log={page,viewport:vp.name+' '+vp.w+'x'+vp.h,jsErrors:[],console:[],resourceErrors:[],checks:{}};
+  const frame=document.createElement('iframe');
+  frame.width=vp.w;frame.height=vp.h;frame.title=vp.name;
+  document.getElementById('frames').append(frame);
+  let hookedDoc=null;
+  const poll=setInterval(()=>{try{const d=frame.contentDocument;if(d&&d!==hookedDoc&&d.URL.includes('qa-frame')){hookedDoc=d;hook(frame.contentWindow,log);}}catch{}},1);
+  const loaded=new Promise(r=>frame.addEventListener('load',r,{once:true}));
+  frame.src=page+(page.includes('?')?'&':'?')+'qa-frame='+vp.name;
+  await loaded;clearInterval(poll);
+  await wait(3500);
+  const w=frame.contentWindow,d=frame.contentDocument,c=log.checks;
+  log.hookedBeforeScripts=hookedDoc===d;
+  const nav=w.performance.getEntriesByType('navigation')[0];
+  c.documentStatus=nav&&nav.responseStatus;
+  const res=w.performance.getEntriesByType('resource').map(e=>({url:e.name.replace(location.origin,''),type:e.initiatorType,status:e.responseStatus}));
+  log.failedResources=res.filter(r=>r.status>=400);
+  c.h1=((d.querySelector('h1')||{}).textContent||'').trim().slice(0,60);
+  c.overflowX=d.documentElement.scrollWidth-d.documentElement.clientWidth;
+  c.brokenHashLinks=[...new Set([...d.querySelectorAll('a[href^="#"]')].map(a=>a.getAttribute('href')).filter(h=>h.length>1))].filter(h=>!d.getElementById(decodeURIComponent(h.slice(1))));
+  const links=[...new Set([...d.querySelectorAll('a[href^="/"]')].map(a=>a.getAttribute('href').split('#')[0]).filter(Boolean))];
+  c.linkStatus={};
+  for(const href of links){if(!(href in linkCache)){try{linkCache[href]=(await fetch(href,{cache:'no-store'})).status;}catch(e){linkCache[href]='ERR';}}c.linkStatus[href]=linkCache[href];}
+  c.brokenLinks=Object.entries(c.linkStatus).filter(([,s])=>s!==200).map(([h,s])=>h+' '+s);
+  const names={};for(const a of d.querySelectorAll('a[href]')){const n=(a.getAttribute('aria-label')||a.textContent).trim().replace(/\s+/g,' ');if(!n)continue;(names[n]=names[n]||new Set()).add(a.getAttribute('href'));}
+  c.ambiguousLinkNames=Object.entries(names).filter(([,s])=>s.size>1).map(([n,s])=>n+' x'+s.size);
+  c.lowContrastLabels=[...d.querySelectorAll('.eyebrow')].filter(e=>e.offsetParent).map(e=>[e.textContent.trim().slice(0,30),contrast(e,w)]).filter(([,r])=>r!==null&&r<4.5);
+  c.imagesMissingAlt=[...d.querySelectorAll('img:not([alt])')].length;
+  if(page==='/'){
+    c.signatureSix=d.querySelectorAll('.six-grid figure').length;
+    c.campaignButtons=d.querySelectorAll('[data-campaign]').length;
+    c.releaseStyle=!!d.getElementById('asryo-release-a11y');
+  }
+  return log;
+}
+
+(async()=>{
+  const results=[];
+  for(const page of PAGES)for(const vp of VIEWPORTS){results.push(await runViewport(vp,page));document.getElementById('frames').replaceChildren();}
+  const lines=[];
+  for(const r of results){
+    const c=r.checks;
+    const verdict=[
+      ['hooked before scripts ran',r.hookedBeforeScripts],
+      ['no JavaScript errors',r.jsErrors.length===0],
+      ['no console errors or warnings',r.console.length===0],
+      ['no failed resources',r.failedResources.length===0&&r.resourceErrors.length===0],
+      ['page returns 200',c.documentStatus===200],
+      ['every same-origin link returns 200',c.brokenLinks.length===0],
+      ['no horizontal overflow (<=5px)',c.overflowX<=5],
+      ['has a heading',!!c.h1],
+      ['no broken in-page links',c.brokenHashLinks.length===0],
+      ['link names are unambiguous',c.ambiguousLinkNames.length===0],
+      ['section labels reach 4.5:1',c.lowContrastLabels.length===0],
+      ['every image has alt',c.imagesMissingAlt===0],
+    ];
+    if(r.page==='/')verdict.push(['six signature designs',c.signatureSix===6],['six campaign buttons',c.campaignButtons===6],['release layer applied',c.releaseStyle]);
+    lines.push('== '+r.page+' '+r.viewport);
+    for(const [name,ok] of verdict)lines.push((ok?'PASS ':'FAIL ')+name);
+  }
+  document.getElementById('summary').innerHTML='<pre>'+lines.join('\n').replace(/</g,'&lt;')+'</pre>';
+  document.getElementById('out').textContent=JSON.stringify(results,null,1);
+  document.title='QA done';
+})();
+</script>
+</body>
+</html>

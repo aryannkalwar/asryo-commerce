@@ -1,6 +1,6 @@
 # ASRYO infrastructure map
 
-Last verified: 2026-12-23/24 (UTC), read-only. No secrets are recorded here.
+Last verified: 2026-12-23/24 (UTC). No secrets are recorded here. Updated for the Cloudflare release candidate (`docs/cloudflare-release.md`).
 
 ## What serves asryo.com today
 
@@ -10,6 +10,9 @@ Last verified: 2026-12-23/24 (UTC), read-only. No secrets are recorded here.
 | `asryo.com/tshirts*`, `asryo.com/signature-six`, `asryo.com/wardrobe*` | Worker **`asryo-wardrobe-30`** (zone routes) | Cloudflare Workers routes |
 | `preview.asryo.com` | Worker **`asryo-hosting-preview`** | Custom-domain binding |
 | (no route) | Worker `asryo-wardrobe-model-preview` | Not reachable publicly |
+| `asryo-cf-preview.aryanjaiswal7379.workers.dev` | Worker **`asryo-cf-preview`** (created 23 Dec, preview only) | v53 + release layer + preview layer; D1 → `asryo-preview-feedback`; noindex |
+| `asryo-release-drill.aryanjaiswal7379.workers.dev` | Worker `asryo-release-drill` (throwaway) | Used to rehearse version upload, deploy and rollback. Safe to delete |
+| `asryo-public-storefront.aryanjaiswal7379.workers.dev` | The live Worker's workers.dev address (enabled) | Every layer checks for `asryo.com`, so this address shows only the bare base storefront |
 
 **Vercel does not serve the public site.** Project `asryo-vercel-storefront` (`prj_EgFyx9LqgSpbWAkYEGHPPY7eNEKA`) has `asryo.com` and `www` attached as domains, but traffic goes to Cloudflare. Promoting or rolling back a Vercel deployment **does not change what visitors to asryo.com see**.
 
@@ -26,7 +29,16 @@ Last verified: 2026-12-23/24 (UTC), read-only. No secrets are recorded here.
 | Store | Purpose | State | Backup |
 |---|---|---|---|
 | Cloudflare D1 `asryo-design-feedback` (`5fe1026f-50a5-456d-9e3f-3d4ea83dd188`) | Design-preference votes from the live Worker | 1 table `design_preferences`, 2 rows, 24 KB | Time Travel bookmark `0000000c-00000000-0000514a-decfd3f1520e31cf64ce8f27f919ad26` (2026-12-23 19:06:50Z). Restore point only; rows not copied out |
+| D1 `asryo-design-feedback-restore-test` (`d19a50f7-f3ce-4b6f-87d2-907f893e30b9`) | Verified restore copy of the vote table | 2 rows, content sha256 `e61346da…` identical to production | Restore test passed 23 Dec |
+| D1 `asryo-preview-feedback` (`0198bf57-9508-431c-a409-a0585893a4b0`) | Preview Worker only | Schema only; 0 rows after tests | — |
+| D1 `asryo-migration-staging` (`49353d2f-…`) | Unused migration copy of the commerce schema | 34 tables; only 3 COD-lab test rows; no customer data | — |
 | Railway SQLite (`server.mjs`: orders, customers, early-access) | Commerce API | **Down**: `asryo-web-production.up.railway.app` and `asryo-storefront-staging-staging.up.railway.app` return Railway "Not Found" | **Not taken.** Needs the owner's Railway access; `scripts/database-snapshot.mjs` is the tool |
+
+## Live external dependencies (found in the v53 code)
+
+- **Vercel production images:** the live homepage, lookbook and Raven pages load images from `https://asryo-vercel-storefront.vercel.app/assets/…`. Vercel production is a live dependency even though it doesn't serve asryo.com.
+- **GitHub raw files:** `storefront-original.mjs` fetches some files from `raw.githubusercontent.com/aryannkalwar/asryo-commerce/ff14cfee…`. That commit must stay reachable.
+- **Railway:** not used by asryo.com. The Worker stubs every `/api/*` route.
 
 ## API routing
 
