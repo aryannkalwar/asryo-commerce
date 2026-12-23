@@ -37,6 +37,8 @@ try{
   sql:{get:async(query,...params)=>db.prepare(query).get(...params),run:async(query,...params)=>db.prepare(query).run(...params)},
   saveListing:async(id,profile)=>saveListing(db,id,profile),
   readMail:()=>readFile(capture,'utf8')});
+ // Optional: keep a consistent copy of the synthetic database (used by the migration test).
+ if(process.env.KEEP_DB_COPY)db.exec(`VACUUM INTO '${process.env.KEEP_DB_COPY.replace(/'/g,"''")}'`);
  console.log('Customer flow verified: mocked verification email → account activation → login → idempotent order → account-scoped history → cancellation → admin access. No real mail or payment was sent.');
 }finally{
  db?.close();child.kill('SIGTERM');if(child.exitCode===null)await new Promise(resolve=>child.once('exit',resolve));await rm(temporary,{recursive:true,force:true});

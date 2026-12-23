@@ -3,6 +3,7 @@
 // Node test does with a direct SQLite handle. It is never uploaded to Cloudflare.
 import worker, { AsryoStore, STORE_OBJECT_NAME } from '../backend-worker.mjs';
 import { saveListing } from '../../commerce.mjs';
+import { importPackage, manifest } from '../../migration.mjs';
 
 export default {
   async fetch(request, env, ctx) {
@@ -23,6 +24,12 @@ export class TestAsryoStore extends AsryoStore {
     if (pathname === '/__test/listing') {
       const { id, profile } = await request.json();
       return Response.json({ value: saveListing(this.db, id, profile) ?? null });
+    }
+    if (pathname === '/__test/manifest') return Response.json({ value: manifest(this.db) });
+    if (pathname === '/__test/import') {
+      const { pkg, options } = await request.json();
+      try { return Response.json({ value: importPackage(this.db, pkg, options) }); }
+      catch (error) { return Response.json({ error: error.message, details: { ...error } }, { status: 409 }); }
     }
     return super.fetch(request);
   }

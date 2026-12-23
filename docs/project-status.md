@@ -68,12 +68,18 @@ Step 1 done (commit below):
 - `cloudflare/test/run-workerd-tests.mjs`: runs the unchanged test files in Cloudflare's runtime (Miniflare 4).
   **32/32 pass** on Durable Object SQLite.
 
+Step 2 done (commit `4dd21b4` and the migration commit after it); details and test results in `docs/cloudflare-backend.md`:
+- All ~70 API routes run unchanged in a SQLite Durable Object (`cloudflare/backend-worker.mjs`); Node/Railway behaviour unchanged.
+- Same end-to-end customer flow passes on Node and in workerd. Concurrency (no overselling), duplicate requests,
+  rate limiting, restart persistence and integrity verified.
+- Railway → Cloudflare migration with reconciliation of counts, hashes and money/stock sums; tested with synthetic data.
+- Limits and costs evaluated: expected extra cost $0 within the Workers Paid allowances.
+
 Next steps:
-1. Split `server.mjs` into an app factory, so the routes run on Node and in a Worker.
-2. Add a Worker and Durable Object entry, then deploy an isolated preview backend: its own Durable Object, no production data, ordering off.
-3. Point the preview storefront's `/api/*` at it.
-4. Build the shop pages in the premium frame.
-5. Razorpay test mode (owner keys as secrets) and a Shiprocket module against a mock.
+1. Upload the isolated preview backend (blocked: owner step F).
+2. Point the preview storefront's `/api/*` at it through a service binding.
+3. Build the shop pages in the premium frame; make early access functional.
+4. Razorpay test mode (owner keys as secrets) and a Shiprocket module against a mock.
 
 Previous options, for the record:
 
@@ -117,3 +123,10 @@ Razorpay Dashboard → switch to Test Mode → Account & Settings → API Keys �
 
 **E. Shiprocket**
 Tell me whether you already have a Shiprocket account. Its API works with your account credentials, which you'd enter as secrets in the same way. I'll build the integration against a local mock until then.
+
+**F. Let the preview backend be uploaded** (pick one)
+The backend bundle (188 KB) is too large for my Cloudflare connection to upload, and the account has no GitHub build connection.
+1. *Recommended, no token needed:* Cloudflare dashboard → Workers & Pages → Create → Import a repository → connect GitHub → choose `aryannkalwar/asryo-private`, branch `canonical`. Project name `asryo-cf-backend-preview`. Build command: leave empty. Deploy command: `npx wrangler deploy -c deploy/cloudflare-worker/backend-preview.wrangler.jsonc`. Save and deploy. Later pushes to `canonical` redeploy only this preview backend; the live site is a different Worker and is not affected.
+2. *Or, on your computer:* with Node 22, in the `asryo-private` clone on branch `canonical`, run `npx wrangler@4 login`, then `npx wrangler@4 deploy -c deploy/cloudflare-worker/backend-preview.wrangler.jsonc`.
+Either way it creates one new Worker and one Durable Object namespace, expected to stay within your plan's included usage. Tell me when it's done and I'll verify it and connect the preview storefront.
+

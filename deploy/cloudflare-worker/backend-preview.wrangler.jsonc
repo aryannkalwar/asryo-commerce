@@ -1,0 +1,23 @@
+// Isolated PREVIEW commerce backend. Separate Worker and Durable Object namespace:
+// no production bindings, no production data, ordering and payments off.
+// Deploy: npx wrangler@4 deploy -c deploy/cloudflare-worker/backend-preview.wrangler.jsonc
+// It uploads the tested, pre-built bundle as it is (sha256 in build/backend/backend.mjs.json).
+{
+  "name": "asryo-cf-backend-preview",
+  "main": "build/backend/backend.mjs",
+  "no_bundle": true,
+  "compatibility_date": "2025-09-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "AsryoStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AsryoStore"] }],
+  "vars": {
+    "NODE_ENV": "production",
+    "APP_ORIGIN": "https://asryo-cf-preview.aryanjaiswal7379.workers.dev",
+    "STORE_READY": "false",
+    "PAYMENTS_MODE": "disabled",
+    "HIDE_PUBLIC_PRODUCTS": "true",
+    "COD_APPROVED": "false"
+  }
+}
