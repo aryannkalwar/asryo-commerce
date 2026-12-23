@@ -1,0 +1,47 @@
+/* ASRYO premium pass: a restrained layer over editorial.css.
+   Palette: black, off-white, one red accent (#b8322a). Mobile first. */
+
+:root{
+  --pm-ink:#0b0b0c;
+  --pm-paper:#f4f1ec;
+  --pm-line:rgba(11,11,12,.12);
+  --pm-muted:#6d6a66;
+  --pm-accent:#b8322a;
+}
+
+body.editorial-home{background:var(--pm-paper);color:var(--pm-ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+/* Announcement bar: quieter, hairline-free */
+body.editorial-home .announce{letter-spacing:.22em;font-size:10px;padding:10px 20px}
+
+/* Hero: calmer scrim, larger breathing room, tighter headline */
+.editorial-home .editorial-hero{min-height:min(880px,calc(100svh - 110px));padding:96px clamp(24px,8vw,144px) 110px}
+.editorial-home .editorial-hero-scrim{background:linear-gradient(90deg,rgba(8,8,9,.94) 0%,rgba(8,8,9,.78) 34%,rgba(8,8,9,.22) 72%,rgba(8,8,9,.08) 100%),linear-gradient(0deg,rgba(8,8,9,.6),transparent 42%)}
+.editorial-home .editorial-hero h1{font-size:clamp(64px,9.4vw,136px);line-height:.86;letter-spacing:-.06em;margin-bottom:30px}
+.editorial-home .editorial-hero-sub{font-size:clamp(15px,1.3vw,18px);line-height:1.7;color:#e8e1d8;max-width:460px}
+.editorial-home .editorial-hero-buttons .editorial-button{letter-spacing:.16em;border-radius:0}
+
+/* Section rhythm: more air, hairline separators */
+.editorial-home section,.editorial-home .editorial-section{padding-top:clamp(72px,10vw,136px);padding-bottom:clamp(72px,10vw,136px)}
+.editorial-home h2{font-weight:400;letter-spacing:-.03em;line-height:1.02}
+.editorial-home .editorial-eyebrow,.editorial-home [class*="eyebrow"]{letter-spacing:.24em;color:var(--pm-muted)}
+
+/* Product cards: even gutters, no heavy borders */
+.editorial-home article{border:0;background:transparent}
+.editorial-home article img{transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.editorial-home article:hover img{transform:scale(1.025)}
+
+/* Accent discipline: red only for actions and the single emphasis word */
+.editorial-home a:focus-visible,.editorial-home button:focus-visible{outline:2px solid var(--pm-accent);outline-offset:3px}
+
+/* Mobile: tighter type, no horizontal drift */
+@media (max-width:700px){
+  .editorial-home .editorial-hero{min-height:82svh;padding:88px 22px 84px}
+  .editorial-home .editorial-hero h1{font-size:clamp(54px,15vw,76px);letter-spacing:-.055em}
+  .editorial-home section,.editorial-home .editorial-section{padding-top:64px;padding-bottom:64px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .editorial-home article img{transition:none}
+  .editorial-home article:hover img{transform:none}
+}

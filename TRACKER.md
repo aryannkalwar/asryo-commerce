@@ -70,3 +70,9 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 - `npm run check`: exit 0 on `staging`.
 - `scripts/test-shiprocket.mjs`: 10 pass, 0 fail (mocked).
 - `npm audit --omit=dev`: 0 high or critical vulnerabilities.
+
+## 2026-12-23 — Premium homepage pass (staging only)
+- Completed: added `public/premium.css` (loaded after editorial.css) for a calmer hero scrim, headline scale, section rhythm, focus states and reduced-motion handling. Palette stays black, off-white and one red accent.
+- Tested: local render at 1440px and 390px (Chrome headless screenshots). Build checks: `npm run check` exit code recorded in the session log.
+- Not done: the duplicated product grids (Signature Six and "Find your expression") still repeat designs; removal is pending.
+- Blocked: asryo.com is served by the Cloudflare Worker `asryo-public-storefront`, not from this branch. These changes do not reach the live site until the Worker source is verified and deployment is approved.
