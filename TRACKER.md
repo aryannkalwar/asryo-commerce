@@ -25,6 +25,12 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 - [x] Customer HTTP order flow with cash on delivery: `scripts/test-customer-flow.mjs`. HTTP level, not browser.
 - [x] Responsive screenshots (local, synthetic data): homepage at 1440px, 768px and 390px; shop page at 390px. Admin page at 390px captured only as the login view.
 
+## COD (staging only)
+- [x] COD workflow reviewed from code: placement, reservation, shipping and totals, cancellation, fulfilment states, return-to-origin, collection on delivery.
+- [x] `scripts/test-cod-lifecycle.mjs`: 15 tests pass (synthetic, in-process, in the npm check). Covers placement and totals with shipping, pincode gating, sold-out refusal, idempotent replay, cancellation restock, role gating, shipping details required, delivery collects cash, return-to-origin, redelivery, no expiry for COD, Shiprocket COD payload.
+- [x] `docs/COD_STAGING_ENABLEMENT.md`: staging-only settings, not committed as code defaults. Production ordering remains closed.
+- [x] Shiprocket COD payload builder (`buildAdhocOrder`) with a prepaid counterpart; simulated only.
+
 ## Measurements (local build, synthetic data)
 - Homepage HTML: 21.4 KB.
 - Referenced same-origin assets (CSS, JS, images): about 397 KiB transferred, excluding images loaded from CSS backgrounds.
@@ -34,6 +40,7 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 ## Pending
 - [ ] Design archive consolidation into one gallery: not started. Blocked for now (see Blockers).
 - [ ] Copy rewrite across customer pages: not started beyond the existing homepage copy.
+- [ ] COD browser checkout on the staging host (needs the host reachable).
 - [ ] Browser-based checkout test (drive the cart and checkout in a real browser): not started.
 - [ ] Early-access registration end-to-end with a test mailbox: not started; needs `RESEND_API_KEY`.
 - [ ] Admin signed-in screens at desktop and mobile widths, using a synthetic admin account: not started.
@@ -43,6 +50,10 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 - [ ] Performance: Lighthouse or equivalent measurement: not run.
 - [ ] Wire Shiprocket rates into checkout and shipment creation after approval.
 - [ ] Remove or relocate the sourcing document with supplier names (see security finding 1).
+
+## Open COD decisions (found by testing)
+- A returned COD order keeps payment_status `due_on_delivery`. Nothing was collected, but the record does not say so.
+- Stock is not restored automatically on return; it waits for an Inventory QC receipt. Confirm that is the intended process.
 
 ## Blockers
 1. **Live site unreachable from this session.** asryo.com and the Railway host are blocked by the network proxy (HTTP 403). Live verification needs your check or an allowlist change. Checklist: `docs/LIVE_VERIFICATION_CHECKLIST.md`.

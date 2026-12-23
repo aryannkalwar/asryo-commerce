@@ -100,3 +100,31 @@ export function createShiprocketClient({ env = process.env, fetchImpl = globalTh
 
   return { readiness, login, cheapestRate, createOrder, assignAwb, track };
 }
+
+// Builds the adhoc order payload for Shiprocket from an ASRYO order summary.
+// COD orders carry the amount due on delivery; prepaid orders carry no COD amount.
+// Field names follow Shiprocket's public API documentation. Verify against the account before live use.
+export function buildAdhocOrder({ orderId, orderDate, summary, pickupLocation, weightKg, dims }) {
+  const paid = summary.paymentMethod === 'cash_on_delivery';
+  const addr = summary.address;
+  return {
+    order_id: orderId,
+    order_date: orderDate,
+    pickup_location: pickupLocation,
+    billing_customer_name: addr.name,
+    billing_address: addr.line1,
+    billing_city: addr.city,
+    billing_pincode: addr.postalCode,
+    billing_state: addr.region,
+    billing_country: addr.country,
+    billing_email: summary.email,
+    billing_phone: summary.phone,
+    shipping_is_billing: true,
+    order_items: summary.items.map(i => ({ name: i.name, sku: i.variant?.sku || i.id, units: i.quantity, selling_price: (i.unitPricePaise - Math.floor(i.discountPaise / i.quantity)) / 100 })),
+    payment_method: paid ? 'COD' : 'Prepaid',
+    sub_total: summary.totalPaise / 100,
+    ...(paid ? { cod_amount: summary.totalPaise / 100 } : {}),
+    weight: weightKg,
+    length: dims.length, breadth: dims.breadth, height: dims.height,
+  };
+}
