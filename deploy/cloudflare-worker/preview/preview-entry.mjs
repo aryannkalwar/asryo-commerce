@@ -24,7 +24,10 @@ async function inner(req, env, ctx) {
   if (ref && ref.startsWith(u.origin + '/')) headers.set('referer', LIVE + ref.slice(u.origin.length));
   const init = { method: req.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(req.method)) init.body = await req.arrayBuffer();
-  const res = await release.fetch(new Request(target, init), env, ctx);
+  // The preview has no copy of the production assets binding; stand in with read-only
+  // fetches of the same static files from asryo.com, so asset-backed pages behave as live.
+  const assets = { fetch: r => fetch(new URL(new URL(r.url).pathname + new URL(r.url).search, LIVE), { method: 'GET', redirect: 'follow' }) };
+  const res = await release.fetch(new Request(target, init), { ...env, ASRYO_HD_ASSETS: env?.ASRYO_HD_ASSETS ?? assets }, ctx);
   if (res.status === 404 && ['GET', 'HEAD'].includes(req.method)) {
     const live = await fetch(target, { method: req.method, redirect: 'manual' });
     if (live.ok) {

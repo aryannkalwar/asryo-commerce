@@ -7,12 +7,15 @@
 //      already in the hero selector, is removed; links to #collection go to the Signature Six.
 // Customer-information pages (/contact, /shipping-policy, /returns, /privacy, /terms):
 //   served in the homepage style with the approved wording unchanged (policy-pages.mjs).
+// Store pages (/shop, /product, /cart, /checkout, /account, …): homepage header, footer and
+//   typography around the unchanged store application (store-frame.mjs).
 // Everything else passes through untouched, and any homepage whose markup no longer matches a
 // step is served without that step (fail open).
 import base from './signature-gallery-entry.mjs';
 import { renderPolicy } from './policy-pages.mjs';
+import { STORE_PATHS, frameStoreHtml } from './store-frame.mjs';
 
-export const RELEASE_ID = 'cf-integration-20261224b';
+export const RELEASE_ID = 'cf-integration-20261224d';
 
 const NAMES = {
   'core-logo': 'Core Logo', motion: 'Motion', balance: 'Balance',
@@ -59,13 +62,26 @@ export function makeHandler(inner) {
           'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, must-revalidate',
           'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'SAMEORIGIN' } });
       }
+      const path = u.pathname.replace(/\/$/, '') || '/';
+      // Store pages are static files in the assets binding. Production serves them directly
+      // unless the release lists them in assets.run_worker_first (see docs/cloudflare-release.md);
+      // when the Worker does run for them, fetch the file from the binding and frame it.
+      if (u.hostname === 'asryo.com' && req.method === 'GET' && STORE_PATHS.has(path) && env?.ASRYO_HD_ASSETS) {
+        const asset = await env.ASRYO_HD_ASSETS.fetch(req);
+        if (asset.ok && asset.headers.get('content-type')?.includes('text/html')) {
+          const headers = new Headers(asset.headers);
+          for (const k of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(k);
+          return new Response(frameStoreHtml(await asset.text()), { status: asset.status, statusText: asset.statusText, headers });
+        }
+      }
       const res = await inner.fetch(req, env, ctx);
-      if (u.hostname !== 'asryo.com' || u.pathname !== '/' || req.method !== 'GET' || !res.ok
+      const transform = path === '/' ? transformHome : STORE_PATHS.has(path) ? frameStoreHtml : null;
+      if (u.hostname !== 'asryo.com' || !transform || req.method !== 'GET' || !res.ok
         || !res.headers.get('content-type')?.includes('text/html')) return res;
       const text = await res.text();
       const headers = new Headers(res.headers);
       for (const k of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(k);
-      return new Response(transformHome(text), { status: res.status, statusText: res.statusText, headers });
+      return new Response(transform(text), { status: res.status, statusText: res.statusText, headers });
     },
   };
 }

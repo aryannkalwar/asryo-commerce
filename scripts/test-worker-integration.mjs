@@ -16,6 +16,9 @@ async function load(){
   await cp('deploy/cloudflare-worker/integration/release-entry.mjs',join(dir,'release-entry.mjs'));
   await cp('deploy/cloudflare-worker/preview/preview-entry.mjs',join(dir,'preview-entry.mjs'));
   await cp('deploy/cloudflare-worker/integration/policy-pages.mjs',join(dir,'policy-pages.mjs'));
+  await cp('deploy/cloudflare-worker/integration/store-frame.mjs',join(dir,'store-frame.mjs'));
+  await cp('deploy/cloudflare-worker/integration/store-frame-css.mjs',join(dir,'store-frame-css.mjs'));
+  await writeFile(join(dir,'store.html'),await readFile('public/store.html','utf8'));
   await writeFile(join(dir,'qa-page.mjs'),'export const QA_PAGE="<p>qa</p>";');
   await writeFile(join(dir,'signature-gallery-entry.mjs'),`
     export const calls=[];
@@ -32,6 +35,8 @@ async function load(){
   return {release,preview,base};
 }
 const m=await load();
+const storeHtml=await readFile('public/store.html','utf8');
+const assets={ASRYO_HD_ASSETS:{fetch:async r=>{const p=new URL(r.url).pathname;return ['/shop','/cart','/account'].includes(p)?new Response(globalThis.__store??storeHtml,{headers:{'content-type':'text/html; charset=utf-8','content-length':'1'}}):new Response('nf',{status:404});}}};
 
 test('homepage gets the contrast style and distinct link names', async()=>{
   const r=await m.release.default.fetch(new Request('https://asryo.com/'),{},{});
@@ -83,7 +88,7 @@ test('preview robots.txt disallows everything', async()=>{
 });
 test('release layer imports only the v53 entry module', async()=>{
   const src=await readFile('deploy/cloudflare-worker/integration/release-entry.mjs','utf8');
-  assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs','./policy-pages.mjs']);
+  assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs','./policy-pages.mjs','./store-frame.mjs']);
   const pol=await readFile('deploy/cloudflare-worker/integration/policy-pages.mjs','utf8');
   assert.ok(!/fetch\(|import /.test(pol),'policy pages make no requests and import nothing');
   assert.ok(!/fetch\(\s*['"`]http/.test(src),'no outbound requests');
@@ -116,7 +121,7 @@ test('grid removal fails open on nested or unexpected markup', ()=>{
 });
 test('policy pages render approved wording in the homepage frame', async()=>{
   for(const [path,h1,phrase] of [['/contact','Contact ASRYO.','Customer support details are being confirmed'],['/shipping-policy','Shipping &amp; delivery.','We do not fabricate dispatch or delivery updates.'],['/returns','Returns &amp; refunds.','Statutory consumer rights apply.'],['/privacy','Your privacy.','We do not sell your details.'],['/terms','Terms &amp; conditions.','not offers of ready stock']]){
-    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),{},{});
+    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),assets,{});
     const html=await r.text();
     assert.equal(r.status,200,path);
     assert.ok(html.includes(`<h1>${h1}</h1>`),path+' h1');
@@ -129,4 +134,36 @@ test('policy pages render approved wording in the homepage frame', async()=>{
   assert.equal(head.status,200); assert.equal(await head.text(),'');
   const other=await m.release.default.fetch(new Request('https://preview.example/contact'),{},{});
   assert.equal(await other.text(),'bare base');
+});
+
+test('store pages get the homepage frame and keep store.js hooks', async()=>{
+  for(const path of ['/shop','/cart','/account']){
+    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),assets,{});
+    const html=await r.text();
+    assert.equal(r.headers.get('content-length'),null);
+    assert.match(html,/<header class="nav shell store-nav">/);
+    assert.match(html,/asryo-black-monogram\.webp/);
+    assert.match(html,/href="\/asryo-flagship\.css"/);
+    assert.ok(!html.includes('href="/store.css"'),'old store stylesheet replaced');
+    assert.ok(!html.includes('class="topline"'),'old topline removed');
+    for(const id of ['bagCount','toast','year','main'])assert.match(html,new RegExp('id="'+id+'"'),id);
+    assert.match(html,/<script type="module" src="\/store\.js"><\/script>/,'store application unchanged');
+    assert.equal((html.match(/<header/g)||[]).length,1);assert.equal((html.match(/<footer/g)||[]).length,1);
+  }
+});
+test('store frame fails open on unexpected markup and leaves other paths alone', async()=>{
+  globalThis.__store='<html><head></head><body><main id="main">x</main></body></html>';
+  const r=await m.release.default.fetch(new Request('https://asryo.com/shop'),assets,{});
+  assert.equal(await r.text(),globalThis.__store);delete globalThis.__store;
+  const noAssets=await m.release.default.fetch(new Request('https://asryo.com/shop'),{},{});
+  assert.equal(noAssets.status,404,'without the assets binding the v53 chain answers as before');
+  const css=await m.release.default.fetch(new Request('https://asryo.com/style.css'),{},{});
+  assert.equal(await css.text(),'a{}');
+});
+test('generated store CSS has no old-frame rules and keeps product styles', async()=>{
+  const {STORE_CSS}=await import('../deploy/cloudflare-worker/integration/store-frame-css.mjs');
+  assert.ok(!/(^|[},])\s*(header|footer|nav|\.topline|\.wordmark|\.tools)\b/.test(STORE_CSS));
+  assert.ok(!/:root\{[^}]*font-family/.test(STORE_CSS));
+  const src=await readFile('public/store.css','utf8');
+  for(const sel of ['.product','.bag','.checkout'])if(src.includes(sel+'{')||src.includes(sel+' '))assert.ok(STORE_CSS.includes(sel),sel);
 });

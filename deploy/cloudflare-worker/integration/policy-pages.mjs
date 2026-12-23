@@ -75,8 +75,8 @@ export const PAGES = {
   },
 };
 
-const NAV = '<a href="/#edits">Collection</a><a href="/experience">Experiences</a><a href="/#story">Our story</a><a href="/#fit">Size guide</a><a href="/vote">Vote</a>';
-const FOOT = '<a href="/#edits">Collection</a><a href="/experience#lookbooks">Lookbooks</a><a href="/#fit">Size guide</a><a href="/about.html">About</a><a href="/design-archive.html">Design archive</a><a href="/wishlist">Saved designs</a><a href="/contact">Contact</a><a href="/policies.html">Policies</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/track.html">Order tracking</a>';
+export const NAV = '<a href="/#edits">Collection</a><a href="/experience">Experiences</a><a href="/#story">Our story</a><a href="/#fit">Size guide</a><a href="/vote">Vote</a>';
+export const FOOT = '<a href="/#edits">Collection</a><a href="/experience#lookbooks">Lookbooks</a><a href="/#fit">Size guide</a><a href="/about.html">About</a><a href="/design-archive.html">Design archive</a><a href="/wishlist">Saved designs</a><a href="/contact">Contact</a><a href="/policies.html">Policies</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/track.html">Order tracking</a>';
 
 const STYLE = '<style>'
   + '.notice{background:#101011;color:#f4f2ed;text-align:center;font:700 11px/1.4 Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:10px 16px}'
