@@ -1,0 +1,63 @@
+{
+  "note": "Manifest of the Cloudflare Worker that serves asryo.com and www.asryo.com, read from the Cloudflare API on 2026-12-23T19:06Z (24 Dec IST). The source is not in Git. Recover it byte for byte with scripts/recover-worker-version.mjs, which checks every module against the sha256 values below (sha256 of the module text as UTF-8).",
+  "account": "a1f9dff8e08d46e8bb9d74f63b177d6f",
+  "script": "asryo-public-storefront",
+  "version": { "number": 53, "id": "003f4ac9-53bc-4018-92e7-ca8e27af9999", "created": "2026-12-22T19:43:27.456228Z", "message": "Replace interactive Signature Six wardrobe with six supplied image gallery; preserve all original modules, assets and bindings." },
+  "deployment": { "id": "faf90154-8506-4009-a225-9a613b42afe0", "created": "2026-12-22T19:44:16.574753Z", "traffic": "100% version 53" },
+  "previousVersions": [
+    { "number": 52, "id": "ee3d286d-398e-4978-8b4a-d132619f16cf", "deployment": "55502522-42c7-44a7-ab56-bd1e82c9cb4d" },
+    { "number": 51, "id": "9cb7c100-c841-4b64-9ccf-307369c415ff", "deployment": "d1de5598-97f8-4f91-bf19-a428b5409ffb" },
+    { "number": 50, "id": "007710e2-ce9a-4d17-965a-0546b269514b" }
+  ],
+  "customDomains": ["asryo.com", "www.asryo.com"],
+  "otherWorkersOnZone": {
+    "asryo-wardrobe-30": ["asryo.com/tshirts*", "asryo.com/signature-six", "asryo.com/wardrobe*"],
+    "asryo-hosting-preview": ["preview.asryo.com (custom domain)"],
+    "asryo-wardrobe-model-preview": ["no route"]
+  },
+  "scriptEtag": "87c888c7c6c1117f6fb430abdc7ad356437ff977e8ed753164f777fb183e45b1",
+  "compatibilityDate": "2025-01-01",
+  "bindings": [
+    { "type": "assets", "name": "ASRYO_HD_ASSETS", "settings": { "html_handling": "none", "not_found_handling": "none", "serve_directly": true, "run_worker_first": false } },
+    { "type": "d1", "name": "FEEDBACK", "database": "asryo-design-feedback", "id": "5fe1026f-50a5-456d-9e3f-3d4ea83dd188" }
+  ],
+  "entryChain": "signature-gallery-entry.mjs > individual-archive-entry.mjs > origin-entry.mjs > auto-entry.mjs > cache-entry.mjs > summit-entry.mjs > horizon-entry.mjs > cosmic-entry.mjs > flagship-entry.mjs > lookbook-entry.mjs > archive-entry.mjs > experience-entry.mjs > cinematic-entry.mjs > worker.mjs > storefront-original.mjs",
+  "mainModule": "signature-gallery-entry.mjs (inferred: the only module no other module imports)",
+  "totalMultipartChars": 10402236,
+  "modules": [
+    { "name": "signature-gallery-entry.mjs", "chars": 2007, "kind": "code", "sha256": "25a59a786e96c51b5e5878c05a2d4596018549c3c2f5cbec10768adbfefcb0fe" },
+    { "name": "gallery-ui.mjs", "chars": 3643, "kind": "code", "sha256": "d1a54c4121615add9317b801dc806e93f7b55de1dddb2d264134ceadd7237e74" },
+    { "name": "signature-gallery-images.mjs", "chars": 580034, "kind": "data", "sha256": "e9fef91fd96f446dbafa76410286adaa8127c8cea5fd0e58aacc548ae1d1a0b4" },
+    { "name": "individual-archive-entry.mjs", "chars": 5774, "kind": "code", "sha256": "da814f88ea7eedf5afd33467613dee5cbb0a9d18fdfcb3e979fc6e146404aa74" },
+    { "name": "six-front.mjs", "chars": 783112, "kind": "data", "sha256": "24f23d85c1ad6dbbae7062e47fef7ebd8f0c82a43394f5ee2858e27d32c94104" },
+    { "name": "wardrobe.mjs", "chars": 398658, "kind": "code+data", "sha256": "3d844c0547a3b593b4bb69332112b6b2677b9f37e181c24f082093f0333f161e" },
+    { "name": "showroom.mjs", "chars": 232702, "kind": "data", "sha256": "f83823acecfde523b888ddc209e136348e9f2875ff19e0a6396a26c7ebbbd197" },
+    { "name": "origin-entry.mjs", "chars": 1628, "kind": "code", "sha256": "4412ed54bd7f5ea6ddc8b23aac8dc7159b5b9283457b8171d57826b5ff9373cf" },
+    { "name": "origin-ui.mjs", "chars": 9644, "kind": "code", "sha256": "0fb7a537370f7efe7d976ea9f6b6bd1588d50aa7e1ef48227be6cf77bcaaf965" },
+    { "name": "archive-data.mjs", "chars": 1526062, "kind": "code+data", "sha256": "01a8da732572bb915d8c53ac4011dfab7f0b7101aff7d639b52fcafad853e70d" },
+    { "name": "archive-ui.mjs", "chars": 4182, "kind": "code", "sha256": "403b445985fae57142c4e66e9c2359d059a7f674326fcafe1a8ad0871e7caaca" },
+    { "name": "auto-entry.mjs", "chars": 4618, "kind": "code", "sha256": "bb47c2bb2941db0a475fa400c327b5abc81d04d038bdc73cb37ac5eeb4c465f8" },
+    { "name": "cache-entry.mjs", "chars": 871, "kind": "code", "sha256": "bf53135b3df5fa81bf9b268a502955a22c2fd923bfa02446a54591639d42bfb4" },
+    { "name": "summit-entry.mjs", "chars": 4562, "kind": "code", "sha256": "07bb761eac0887b7660ca938a7c3214e43b39b17191eb1cd6666686d4460aec3" },
+    { "name": "summit-front.mjs", "chars": 1520515, "kind": "data", "sha256": "c0f4add8cbd75282bce8e3e063f6f42a47ff5fd6d1a9bf22f5ca79636a19b7d6" },
+    { "name": "summit-back.mjs", "chars": 1861787, "kind": "data", "sha256": "c662786990d255a7468c232acd769b5b276602be681abf6fa192eb1bf3409a87" },
+    { "name": "horizon-entry.mjs", "chars": 4444, "kind": "code", "sha256": "873b4fd6f88c910946883f066407512fa63d38891afdbc32fbe20eae6f309f35" },
+    { "name": "horizon-front.mjs", "chars": 293435, "kind": "data", "sha256": "11a2ee51e5bdf3f5afb94a0ca69fb6eb0d186a05f7f2042adabb435c6057e508" },
+    { "name": "horizon-back.mjs", "chars": 397247, "kind": "data", "sha256": "96962aea4bf3005154214be1035a10d334cbb858a3a0a52101861d1659cac6d5" },
+    { "name": "cosmic-entry.mjs", "chars": 4329, "kind": "code", "sha256": "a25ba08ce3484b3b41a6bc2b0b2a1f02ce4ae5f90954ed5a0e20a5fb8a100e08" },
+    { "name": "cosmic-front.mjs", "chars": 291783, "kind": "data", "sha256": "31dcd52350b2568299c2a5fec15bb453fd1b4c9d077ac5ebf7fb32ad5bc066fc" },
+    { "name": "cosmic-back.mjs", "chars": 367527, "kind": "data", "sha256": "8ca3df24c91dbd804d39d62fec30e3e0f6ab02e17b2ef99a7279682459cb0b14" },
+    { "name": "flagship-entry.mjs", "chars": 44130, "kind": "code", "sha256": "2701244d7821b86f6e58bdbca1510e0403dfe88ceb0f5881a9966a8469caac20" },
+    { "name": "film-shadowbound.mjs", "chars": 180047, "kind": "data", "sha256": "3850f94c8a93f4c0cc4c507b34a1e132f0bdac76914d08a9af7209421c14802c" },
+    { "name": "film-speed.mjs", "chars": 169007, "kind": "data", "sha256": "587ea0b544a97e232eafaebcaafc63cdf9305f383d66190fa985081960fe3cf4" },
+    { "name": "film-dream.mjs", "chars": 163643, "kind": "data", "sha256": "6539fc4515dfc4e42737f3efeeb627fadd3186249e03dd5ec0259ca293db738c" },
+    { "name": "lookbook-entry.mjs", "chars": 60062, "kind": "code", "sha256": "c1aa43f39b5b434c424a3f1adbd2de848fb00d8cbc943786b0eda8d40d819382" },
+    { "name": "archive-entry.mjs", "chars": 33395, "kind": "code", "sha256": "dad3e682ec4c245cee7bae2440d8d88befc51f2736f984ec07466b33560406bc" },
+    { "name": "experience-entry.mjs", "chars": 26089, "kind": "code", "sha256": "26ced43194dd7f217d73896beee74f3ee4c1630774c9a007d7b14d531eea4e26" },
+    { "name": "cinematic-entry.mjs", "chars": 28124, "kind": "code", "sha256": "589b536059f6977469c869a44ef745aa73e132d135a917634a5efa63f176b73a" },
+    { "name": "worker.mjs", "chars": 1251687, "kind": "code+data", "sha256": "42e17f72c73da8d6c13f11b437f2a67665da01c27a06e3ab8b6db03416d4049c" },
+    { "name": "storefront-original.mjs", "chars": 141000, "kind": "code", "sha256": "779c5e978c4b07c3948223a165967a7f72c8606d581cfafea9c601504842791f" }
+  ],
+  "repoComparison": "deploy/feedback/storefront-original.mjs (sha256 7d8d7b15…) and deploy/feedback/worker.mjs (sha256 bb49b020…, 99,928 bytes) do not match v53. They are older generations.",
+  "notInManifest": "Static assets behind the ASRYO_HD_ASSETS binding (for example /assets/signature-gallery-v1/*.webp) are a separate upload and are not part of the module source."
+}
