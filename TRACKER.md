@@ -8,11 +8,20 @@ Branch: `staging` (from `main` @ 57989a3). Production (`main`, Railway) is untou
 - [x] Phase 0: secret audit of full git history (all branches, 145 commits on `main`) and working tree. No live credentials found. Matches were synthetic test strings (`rzp_test_synthetic`, `synthetic-secret`) and "backup"-named source files, not data. `.env` is git-ignored; `.env.example` holds placeholders only.
 - [x] Homepage: removed the duplicate lookbook section, which repeated Dream Future and Shadowbound garments already in the featured grid. Repointed its anchors on index, about, celestial-001, dream-future and speed-division.
 
+## Completed (round 2, staging)
+- [x] Palette: black, off-white and restrained red (#b8322a) applied to editorial.css and style.css accents and --wine tokens. Verified in screenshots at 1440px and 390px.
+- [x] Hero: replaced the lookbook background, which showed ten T-shirts with prices ₹899–₹1,299 while shopping is closed, with the price-free celestial concept artwork (also og:image).
+- [x] Supplier content: removed Shree Vasstram wording from two inactive catalogue descriptions (records kept). `grep -i shree|vasstram data/catalog.json` now returns 0.
+- [x] Dependency audit: `npm audit --omit=dev --audit-level=high` reports 0 vulnerabilities.
+- [x] Shop page mobile check at 390px: layout and drop-status notice render correctly.
+- [x] Local staging server run with synthetic data in /tmp (not the live DATA_DIR).
+
 ## Pending
 - [ ] Verify the live deployment against `main` (asryo.com, Railway production). Blocked from this session; needs manual check or host allowlist.
 - [ ] Verify Vercel dependency: `vercel.json` proxies `/api` to Railway and a Vercel storefront snapshot exists. Confirm whether Vercel still serves anything.
-- [ ] Palette: move the homepage from warm tan/burgundy tokens (`--ed-gold`, `--ed-wine`) to black, off-white and a restrained red accent.
 - [ ] Repeated concepts: the Speed Division, Dream Future and Shadowbound cards appear on the homepage and again in the design archive; review whether the archive is intended.
+- [ ] Admin dashboard mobile: only the login view was captured; signed-in views untested.
+- [ ] Shiprocket: no storefront integration found. Only cofounder.mjs and deploy/feedback reference it, so it is not verified.
 - [ ] Phase 1 homepage copy: tighten premium copy around the tagline BEYOND ORDINARY using existing assets only.
 - [ ] Phase 2: catalogue, product page, cart, checkout, account and admin UI review on mobile widths.
 - [ ] Early-access signup: code exists (double opt-in, `RESEND_API_KEY` required). Verify end-to-end on staging with a test mailbox only.
