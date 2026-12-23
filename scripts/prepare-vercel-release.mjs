@@ -25,7 +25,7 @@ for(const name of release.files){
   changed.push(await inline(name,join(root,'public',name)));
 }
 for(const name of additions){
-  if(name==='vercel.json'||name.includes('..')||name.startsWith('/')||name.includes('/'))throw new Error(`Refusing release addition ${name}`);
+  if(name==='vercel.json'||name.includes('..')||name.startsWith('/')||(name.includes('/')&&!/^assets\/[\w.-]+$/.test(name)))throw new Error(`Refusing release addition ${name}`);
   changed.push({...await inline(name,join(root,'public',name),{adding:true}),added:true});
 }
 // vercel.json is the storefront routing config. It comes from deploy/vercel-storefront, so the payload carries the host-scoped /api rewrite.
