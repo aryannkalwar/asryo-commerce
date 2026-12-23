@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<title>ASRYO cache check</title>
+<style>body{font:13px/1.5 system-ui,sans-serif;margin:16px}pre{white-space:pre-wrap;background:#f4f4f4;padding:10px}</style>
+</head>
+<body>
+<h1>ASRYO service worker and cache check (staging only)</h1>
+<p>Registers nothing. Reports the service worker that the homepage registered and the cache names and entries it holds.</p>
+<pre id="out">Reading…</pre>
+<script>
+(async()=>{
+  const out={at:new Date().toISOString(),origin:location.origin};
+  try{
+    const regs=await navigator.serviceWorker.getRegistrations();
+    out.registrations=regs.map(r=>({scope:r.scope,active:r.active&&r.active.scriptURL,activeState:r.active&&r.active.state,waiting:!!r.waiting,installing:!!r.installing}));
+  }catch(e){out.registrationsError=String(e);}
+  try{
+    out.caches={};
+    for(const name of (await caches.keys()).sort()){
+      const keys=(await (await caches.open(name)).keys()).map(req=>req.url.replace(location.origin,''));
+      out.caches[name]={entries:keys.length,sample:keys.filter(k=>/app\.js|editorial\.js|editorial\.css|^\/$/.test(k))};
+    }
+  }catch(e){out.cachesError=String(e);}
+  try{
+    const home=await (await fetch('/',{cache:'no-store'})).text();
+    out.homepageMarkers={liveEditSection:home.includes('id="liveEdit"'),collectionSection:home.includes('id="collection"'),appJsVersion:(home.match(/app\.js\?v=([^"]+)/)||[])[1]||null};
+  }catch(e){out.homepageError=String(e);}
+  document.getElementById('out').textContent=JSON.stringify(out,null,1);
+  document.title='cache check done';
+})();
+</script>
+</body>
+</html>
