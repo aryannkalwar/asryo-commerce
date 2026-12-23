@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<title>ASRYO homepage QA</title>
+<title>ASRYO page QA</title>
 <style>
 body{font:13px/1.5 system-ui,sans-serif;margin:16px;background:#fff;color:#111}
 .frames{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
@@ -13,13 +13,14 @@ pre{white-space:pre-wrap;word-break:break-word;background:#f4f4f4;padding:10px}
 </style>
 </head>
 <body>
-<h1>ASRYO homepage QA (staging only)</h1>
-<p>Loads the homepage in same-origin frames at desktop and phone widths, records JavaScript errors, console errors and warnings, failed requests and failed resources, then runs functional checks. Not part of the site release.</p>
+<h1>ASRYO page QA (staging only)</h1>
+<p>Loads the homepage and the contact, shipping and returns pages in same-origin frames at desktop and phone widths, records JavaScript errors, console errors and warnings, failed requests and failed resources, then runs functional checks. Not part of the site release.</p>
 <div id="summary">Running…</div>
 <div class="frames" id="frames"></div>
 <pre id="out"></pre>
 <script>
 const VIEWPORTS=[{name:'desktop',w:1440,h:900},{name:'mobile',w:390,h:844}];
+const PAGES=['/','/contact','/shipping-policy','/returns'];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 function hook(win,log){
@@ -40,8 +41,9 @@ function hook(win,log){
   };
 }
 
-async function runViewport(vp){
-  const log={viewport:vp.name+' '+vp.w+'x'+vp.h,jsErrors:[],console:[],resourceErrors:[],fetches:[],checks:{}};
+async function runViewport(vp,page='/'){
+  const home=page==='/';
+  const log={page,viewport:vp.name+' '+vp.w+'x'+vp.h,jsErrors:[],console:[],resourceErrors:[],fetches:[],checks:{}};
   const frame=document.createElement('iframe');
   frame.width=vp.w;frame.height=vp.h;frame.title=vp.name;
   document.getElementById('frames').append(frame);
@@ -53,7 +55,7 @@ async function runViewport(vp){
     }catch{}
   },1);
   const loaded=new Promise(r=>frame.addEventListener('load',r,{once:true}));
-  frame.src='/?qa-frame='+vp.name;
+  frame.src=page+'?qa-frame='+vp.name;
   await loaded;clearInterval(poll);
   await wait(3000);
   const w=frame.contentWindow,d=frame.contentDocument,$=s=>d.querySelector(s),c=log.checks;
@@ -64,11 +66,16 @@ async function runViewport(vp){
   log.resources=w.performance.getEntriesByType('resource').map(e=>({url:e.name.replace(location.origin,''),type:e.initiatorType,status:e.responseStatus}));
   log.failedResources=log.resources.filter(r=>r.status>=400||r.status===0);
 
+  c.h1=($('h1')||{}).textContent;
+  const sameOriginLinks=[...new Set([...d.querySelectorAll('a[href^="/"]')].map(a=>a.getAttribute('href')))];
+  c.brokenSamePageAnchors=sameOriginLinks.filter(h=>h.startsWith('/#')).map(h=>h.slice(2)).filter(id=>!['featured','story','early-access'].includes(id));
+  if(home){
   c.liveEditRemoved=!$('#liveEdit')&&!$('#liveEditGrid');
   c.collectionRemoved=!$('#collection')&&!$('#catalogIntro')&&!$('#search')&&!$('#categoryFilter')&&!$('#resultCount')&&!$('#productGrid');
   c.sectionsPresent=['featured','story','craft','early-access','faq'].filter(id=>!d.getElementById(id));
   c.sectionsPresentOk=c.sectionsPresent.length===0;
   c.conceptCards=d.querySelectorAll('#featured .editorial-product').length;
+  }
   c.overflowX=d.documentElement.scrollWidth-d.documentElement.clientWidth;
 
   const hashLinks=[...d.querySelectorAll('a[href^="#"]')].map(a=>a.getAttribute('href')).filter(h=>h.length>1);
@@ -79,6 +86,7 @@ async function runViewport(vp){
   for(const href of pageLinks){try{const r=await fetch(href,{cache:'no-store'});c.linkStatus[href]=r.status;}catch(e){c.linkStatus[href]='ERR '+e.message;}}
   c.brokenLinks=Object.entries(c.linkStatus).filter(([,s])=>s!==200).map(([h,s])=>h+' '+s);
 
+  if(home){
   const hero=$('#heroPrimary'),launch=$('#launchNav');
   c.heroPrimary=hero&&(hero.getAttribute('href')+' | '+hero.textContent.trim());
   c.launchNav=launch&&(launch.getAttribute('href')+' | '+launch.textContent.trim());
@@ -93,6 +101,7 @@ async function runViewport(vp){
     c.earlyAccess={fields:['email','design','size','consent','website'].filter(n=>!form.querySelector('[name="'+n+'"]')),consentRequired:form.querySelector('[name="consent"]').required,emailRequired:form.querySelector('[name="email"]').required,submitDisabled:btn.disabled,status:(form.querySelector('[role="status"]')||{}).textContent};
   }
 
+  }
   const toggle=$('#editorialMenuButton'),menu=$('#editorialNav');
   const menuVisible=()=>w.getComputedStyle(menu).display!=='none';
   if(vp.w<=980){
@@ -106,34 +115,41 @@ async function runViewport(vp){
     c.desktopNavVisible=menuVisible()&&w.getComputedStyle(toggle).display==='none';
   }
 
-  const faq=d.querySelector('.editorial-faq-list details');
-  if(faq){faq.querySelector('summary').click();await wait(50);c.faqOpens=faq.open;}
+  if(home){const faq=d.querySelector('.editorial-faq-list details');
+  if(faq){faq.querySelector('summary').click();await wait(50);c.faqOpens=faq.open;}}
 
   return log;
 }
 
 (async()=>{
   const results=[];
-  for(const vp of VIEWPORTS)results.push(await runViewport(vp));
+  for(const page of PAGES)for(const vp of VIEWPORTS){results.push(await runViewport(vp,page));document.getElementById('frames').replaceChildren();}
   const lines=[];
   for(const r of results){
     const c=r.checks;
+    const nonApiFailures=r.failedResources.filter(x=>!x.url.startsWith('/api/'));
     const verdict=[
       ['hooked before scripts ran',r.hookedBeforeScripts],
       ['no JavaScript errors',r.jsErrors.length===0],
+      ['no console errors or warnings',r.console.length===0],
+      ['no failed resources other than /api',nonApiFailures.length===0&&r.resourceErrors.length===0],
+      ['page returns 200',c.documentStatus===200],
+      ['every same-origin link returns 200',c.brokenLinks.length===0],
+      ['no horizontal overflow (<=5px)',c.overflowX<=5],
+    ];
+    if(r.page!=='/')verdict.push(['has a heading',!!(c.h1&&c.h1.trim())]);
+    if(r.page==='/')verdict.push(
       ['liveEdit section removed',c.liveEditRemoved],
       ['collection section removed',c.collectionRemoved],
       ['main sections present',c.sectionsPresentOk],
       ['three concept cards',c.conceptCards===3],
       ['no broken in-page links',c.brokenHashLinks.length===0],
-      ['no horizontal overflow (<=5px)',c.overflowX<=5],
       ['app.js finished (cart rendered)',c.appJsCompleted.cartRendered],
       ['shop controls hidden while closed',c.shopControlsHiddenWhileClosed],
-      ['FAQ opens',c.faqOpens],
-    ];
+      ['FAQ opens',c.faqOpens]);
     if(c.mobileMenu)verdict.push(['mobile menu opens and Escape closes',c.mobileMenu.hiddenAtStart&&c.mobileMenu.opens&&c.mobileMenu.escapeCloses]);
     if('desktopNavVisible' in c)verdict.push(['desktop nav visible',c.desktopNavVisible]);
-    lines.push('== '+r.viewport);
+    lines.push('== '+r.page+' '+r.viewport);
     for(const [name,ok] of verdict)lines.push((ok?'PASS ':'FAIL ')+name);
   }
   document.getElementById('summary').innerHTML='<pre>'+lines.join('\n')+'</pre>';
