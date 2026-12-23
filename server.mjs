@@ -1,4 +1,3 @@
-import { createServer } from 'node:http';
 import { proxyFashionOS } from './fashion-proxy.mjs';
 import { handleCofounder } from './cofounder.mjs';
 import {initInventory,skuMetadata,hasSkus,recordStockMovement,handleInventory} from './inventory.mjs';
@@ -11,24 +10,27 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, scrypt as scryptCallback, createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { DatabaseSync } from 'node:sqlite';
 import catalog from './data/catalog.json' with { type: 'json' };
 import { initCommerce, storeReadiness, publicCatalogue, listingFor, saveListing, quote, createCheckout,
   gatewayReadiness, verifyCheckoutPayment, processWebhook, updateOrder, orderDetail, refundOrder,
   deliverNotifications, reconcilePayment, expirePendingOrders } from './commerce.mjs';
-import {startBackups,backupState} from './backups.mjs';
 import {initOperations,staffCan,handleOperations} from './operations.mjs';
 import {runTransaction} from './db-transaction.mjs';
 
 const scrypt = promisify(scryptCallback);
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = (() => { try { return fileURLToPath(new URL('.', import.meta.url)); } catch { return '/'; } })();
+// Node entry when started as `node server.mjs` (Railway, tests). In a Cloudflare Worker the
+// Durable Object calls configure() with its own database and uses handle() directly.
+const isMain = (() => { try { return Boolean(process.argv?.[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url); } catch { return false; } })();
+let backupState = { configured: false, note: 'Backups are managed by the hosting platform.' };
 const port = Number(process.env.PORT || 3000);
 const dataDir = resolve(process.env.DATA_DIR || join(root, 'data'));
-mkdirSync(dataDir, { recursive: true });
-const db = new DatabaseSync(join(dataDir, 'asryo.sqlite'), { timeout: 5000 });
+let db;
 const rateBuckets = new Map();
 // Keep archived products and past orders in SQLite, but publish no products until ASRYO relaunches.
 const HIDE_PUBLIC_PRODUCTS = String(process.env.HIDE_PUBLIC_PRODUCTS ?? 'true').toLowerCase() !== 'false';
+export function configure({ db: database }) {
+db = database;
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
@@ -92,6 +94,17 @@ if (!db.prepare('PRAGMA table_info(orders)').all().some(column => column.name ==
 initInventory(db);
 initCommerce(db);
 initOperations(db);
+seedCatalog();
+}
+
+function seedCatalog() {
+for (const item of catalog) {
+  // Seed missing archive entries only. Persistent business records are authoritative:
+  // a deploy/restart must never reset reviewed descriptions, prices or stock.
+  db.prepare(`INSERT OR IGNORE INTO products(id,name,category,type,image,description,price_paise,updated_at)
+    VALUES(?,?,?,?,?,?,?,?)`).run(item.id, item.name, item.category, item.type, item.image, item.description || '', item.pricePaise ?? null, now());
+}
+}
 
 const now = () => new Date().toISOString();
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -104,12 +117,6 @@ const productRow = row => ({
   variant: skuMetadata(db,row.id), hasVariants: hasSkus(db,row.id),
 });
 
-for (const item of catalog) {
-  // Seed missing archive entries only. Persistent business records are authoritative:
-  // a deploy/restart must never reset reviewed descriptions, prices or stock.
-  db.prepare(`INSERT OR IGNORE INTO products(id,name,category,type,image,description,price_paise,updated_at)
-    VALUES(?,?,?,?,?,?,?,?)`).run(item.id, item.name, item.category, item.type, item.image, item.description || '', item.pricePaise ?? null, now());
-}
 
 const mime = {
   '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8',
@@ -272,7 +279,7 @@ function authorizedOrder(req, url, input = {}) {
 }
 
 
-async function handle(req, res) {
+export async function handle(req, res) {
   setHeaders(res, 'text/plain; charset=utf-8');
   let path = '';
   try {
@@ -655,21 +662,26 @@ async function handle(req, res) {
   }
 }
 
-// Best-effort in-process daily recommendation monitor; no external actions.
-// Unique database constraints make multiple replicas idempotent.
-if (process.env.NODE_ENV !== 'test' && process.env.COFOUNDER_AUTO_REVIEW !== 'false') {
-  const scan=()=>{try{evaluateCofounderAutomations(db)}catch(error){
-    console.error('cofounder_monitor_failed',{type:error?.name||'Error'});
-  }};
-  setTimeout(scan,5000).unref();
-  setInterval(scan,6*60*60*1000).unref();
+if (isMain) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createServer } = await import('node:http');
+  mkdirSync(dataDir, { recursive: true });
+  configure({ db: new DatabaseSync(join(dataDir, 'asryo.sqlite'), { timeout: 5000 }) });
+  // Best-effort in-process daily recommendation monitor; no external actions.
+  // Unique database constraints make multiple replicas idempotent.
+  if (process.env.NODE_ENV !== 'test' && process.env.COFOUNDER_AUTO_REVIEW !== 'false') {
+    const scan=()=>{try{evaluateCofounderAutomations(db)}catch(error){
+      console.error('cofounder_monitor_failed',{type:error?.name||'Error'});
+    }};
+    setTimeout(scan,5000).unref();
+    setInterval(scan,6*60*60*1000).unref();
+  }
+  const server=createServer(handle);
+  server.listen(port,'0.0.0.0',()=>console.log(`ASRYO server listening on ${port}`));
+  if(process.env.NODE_ENV!=='test') {
+    const backups=await import('./backups.mjs');backupState=backups.backupState;backups.startBackups(dataDir);
+    let notifying=false;
+    const notify=async()=>{if(notifying)return;notifying=true;try{expirePendingOrders(db);await deliverNotifications(db);}catch{console.error('order_notification_retry_failed');}finally{notifying=false;}};
+    setInterval(notify,60*1000).unref();
+  }
 }
-const server=createServer(handle);
-server.listen(port,'0.0.0.0',()=>console.log(`ASRYO server listening on ${port}`));
-if(process.env.NODE_ENV!=='test') {
-  startBackups(dataDir);
-  let notifying=false;
-  const notify=async()=>{if(notifying)return;notifying=true;try{expirePendingOrders(db);await deliverNotifications(db);}catch{console.error('order_notification_retry_failed');}finally{notifying=false;}};
-  setInterval(notify,60*1000).unref();
-}
-

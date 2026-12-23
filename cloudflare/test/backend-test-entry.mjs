@@ -1,0 +1,29 @@
+// TEST-ONLY entry, bundled only by `build-backend-worker.mjs --test` for local Miniflare runs.
+// It adds /__test/* hooks so the shared scenario can seed fixtures and inspect rows, as the
+// Node test does with a direct SQLite handle. It is never uploaded to Cloudflare.
+import worker, { AsryoStore, STORE_OBJECT_NAME } from '../backend-worker.mjs';
+import { saveListing } from '../../commerce.mjs';
+
+export default {
+  async fetch(request, env, ctx) {
+    if (new URL(request.url).pathname.startsWith('/__test/')) return env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME)).fetch(request);
+    return worker.fetch(request, env, ctx);
+  },
+};
+
+export class TestAsryoStore extends AsryoStore {
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/__test/sql') {
+      const { query, params = [], mode } = await request.json();
+      const statement = this.db.prepare(query);
+      const value = mode === 'run' ? statement.run(...params) : mode === 'all' ? statement.all(...params) : statement.get(...params);
+      return Response.json({ value: value ?? null });
+    }
+    if (pathname === '/__test/listing') {
+      const { id, profile } = await request.json();
+      return Response.json({ value: saveListing(this.db, id, profile) ?? null });
+    }
+    return super.fetch(request);
+  }
+}
