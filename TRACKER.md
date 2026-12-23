@@ -76,3 +76,11 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 - Tested: local render at 1440px and 390px (Chrome headless screenshots). Build checks: `npm run check` exit code recorded in the session log.
 - Not done: the duplicated product grids (Signature Six and "Find your expression") still repeat designs; removal is pending.
 - Blocked: asryo.com is served by the Cloudflare Worker `asryo-public-storefront`, not from this branch. These changes do not reach the live site until the Worker source is verified and deployment is approved.
+
+## 2026-12-23 — Cloudflare source verification (read-only)
+- Completed: read deployment and version metadata for `asryo-public-storefront` through the Cloudflare API (GET only).
+- Live deployment: version 53 (`003f4ac9-53bc-4018-92e7-ca8e27af9999`), 100% traffic, created 22 Dec 2026 19:43 UTC, uploaded by the account owner via API (`workers/triggered_by: version_upload`).
+- Finding: no git commit, branch or repository annotation on any of the 53 versions. The Worker was therefore published from local files, not from a commit in GitHub. The repository does not contain its exact source.
+- Earlier evidence: the text "Signature Six" appears on `asryo-wardrobe-30-20261223` and `feature/concept-cart-20261223`; "Summit Edition" and "Cosmic Edition" appear only on `feature/concept-cart-20261223`. Those branches are candidates, not proven sources.
+- Blocked: Railway storefront could not be reached from this session. The Worker's exact source must be exported from the Cloudflare account, or taken from the owner's local machine, before a consolidation plan can be finalised.
+- No Cloudflare, DNS, deployment or ordering changes were made.
