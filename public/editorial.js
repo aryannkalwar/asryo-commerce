@@ -6,7 +6,6 @@ if(toggle&&menu){
   const setOpen=(open,returnFocus=false)=>{
     menu.classList.toggle('is-open',open);
     toggle.setAttribute('aria-expanded',String(open));
-    toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');
     if(returnFocus)toggle.focus();
   };
   toggle.addEventListener('click',()=>{
