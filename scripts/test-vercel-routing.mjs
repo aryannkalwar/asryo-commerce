@@ -43,11 +43,11 @@ test('the release payload carries the scoped config', async()=>{
     const out=join(dir,'payload.json');
     await promisify(execFile)(process.execPath,[join(root,'scripts/prepare-vercel-release.mjs'),out]);
     const payload=JSON.parse(await readFile(out,'utf8'));
-    const entry=payload.files.find(f=>f.file==='src/vercel.json');
-    assert.ok(entry?.data,'src/vercel.json must carry its data');
+    const entry=payload.files.find(f=>f.file==='vercel.json');
+    assert.ok(entry?.data,'vercel.json must carry its data');
     assert.deepEqual(JSON.parse(entry.data),config);
     assert.equal(payload.target,'staging');
-    assert.equal(payload.files.find(f=>f.file==='vercel.json'),undefined,'no root-level vercel.json');
+    assert.equal(payload.files.find(f=>f.file.startsWith('src/')),undefined,'no src/ prefix: Vercel adds it in listings only');
   }finally{
     await rm(dir,{recursive:true,force:true});
   }
@@ -62,12 +62,12 @@ test('the release payload keeps the production layout and adds no repo-only page
     await promisify(execFile)(process.execPath,[join(root,'scripts/prepare-vercel-release.mjs'),out]);
     const payload=JSON.parse(await readFile(out,'utf8'));
     const names=payload.files.map(f=>f.file);
-    assert.ok(names.every(n=>n.startsWith('src/')),'every path is under src/');
+    assert.ok(names.every(n=>!n.startsWith('src/')),'upload paths carry no src/ prefix');
     assert.deepEqual([...names].sort(),tree.files.map(f=>f.file).sort(),'same file set as production');
     const inlined=payload.files.filter(f=>'data' in f).map(f=>f.file).sort();
-    assert.deepEqual(inlined,[...release.files,'vercel.json'].map(n=>'src/'+n).sort(),'only listed files change');
+    assert.deepEqual(inlined,[...release.files,'vercel.json'].sort(),'only listed files change');
     for(const page of ['store.html','commerce-admin.html','operations-admin.html','preorders.html','sample-planner.html','inventory.js'])
-      assert.ok(!names.includes('src/'+page),`${page} must not ship`);
+      assert.ok(!names.includes(page),`${page} must not ship`);
   }finally{
     await rm(dir,{recursive:true,force:true});
   }

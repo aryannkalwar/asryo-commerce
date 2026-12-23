@@ -1,12 +1,12 @@
 // Prepare a reviewable deployment payload. No network, credentials or deployment side effects.
 // The payload is the current production source tree (by SHA), with only the files named in
 // deploy/vercel-storefront/release-files.json replaced, plus the storefront vercel.json.
-// Paths keep the production layout (src/...). Repo-only pages are never added.
+// Paths are upload paths (Vercel's file listing shows them under src/). Repo-only pages are never added.
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
 const root=resolve(new URL('..',import.meta.url).pathname);
-const PREFIX='src/';
+const PREFIX='';
 const tree=JSON.parse(await readFile(join(root,'deploy/snapshots/vercel-storefront-production-tree.json'),'utf8'));
 const release=JSON.parse(await readFile(join(root,'deploy/vercel-storefront/release-files.json'),'utf8'));
 const files=new Map(tree.files.map(f=>[f.file,{file:f.file,sha:f.sha}]));
