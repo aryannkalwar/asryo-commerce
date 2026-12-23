@@ -124,9 +124,11 @@ Razorpay Dashboard → switch to Test Mode → Account & Settings → API Keys �
 **E. Shiprocket**
 Tell me whether you already have a Shiprocket account. Its API works with your account credentials, which you'd enter as secrets in the same way. I'll build the integration against a local mock until then.
 
-**F. Let the preview backend be uploaded** (pick one)
-The backend bundle (188 KB) is too large for my Cloudflare connection to upload, and the account has no GitHub build connection.
-1. *Recommended, no token needed:* Cloudflare dashboard → Workers & Pages → Create → Import a repository → connect GitHub → choose `aryannkalwar/asryo-private`, branch `canonical`. Project name `asryo-cf-backend-preview`. Build command: leave empty. Deploy command: `npx wrangler deploy -c deploy/cloudflare-worker/backend-preview.wrangler.jsonc`. Save and deploy. Later pushes to `canonical` redeploy only this preview backend; the live site is a different Worker and is not affected.
-2. *Or, on your computer:* with Node 22, in the `asryo-private` clone on branch `canonical`, run `npx wrangler@4 login`, then `npx wrangler@4 deploy -c deploy/cloudflare-worker/backend-preview.wrangler.jsonc`.
-Either way it creates one new Worker and one Durable Object namespace, expected to stay within your plan's included usage. Tell me when it's done and I'll verify it and connect the preview storefront.
-
+**F. Connect GitHub so the preview backend can deploy** (about 5 minutes; approved 24 Dec)
+0. *Plan check first:* Cloudflare dashboard → Manage account → Billing → Subscriptions. Tell me whether it says Workers Free or Workers Paid. If Paid, also add Notifications → Add → Billing → Usage-based billing, so any usage above the included amounts is emailed to you.
+1. Workers & Pages → Create → Import a repository → Connect GitHub. On GitHub's screen choose **Only select repositories** → `aryannkalwar/asryo-private` (not "All repositories").
+2. Select `asryo-private`. Project name: `asryo-cf-backend-preview` (exactly).
+3. Production branch: `canonical`. Turn **off** builds for non-production branches.
+4. Build command: leave empty. Deploy command: `node scripts/deploy-backend-preview.mjs`. Root directory: `/`.
+5. Don't add variables or secrets now. Save and deploy.
+The deploy command checks the configuration first and refuses anything that could touch the live site (see `docs/cloudflare-backend.md`). Tell me when it shows "Success" and I'll verify every route.

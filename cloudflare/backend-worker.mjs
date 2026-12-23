@@ -10,20 +10,24 @@
 // Only /api/* and /healthz reach the Durable Object. The storefront pages are served
 // by the storefront Worker, never from here.
 import { DurableObject } from 'cloudflare:workers';
-import { Writable } from 'node:stream';
-import { Buffer } from 'node:buffer';
 import { DoSqliteDatabase } from './do-sqlite.mjs';
 import { configure, handle } from '../server.mjs';
+import { STORE_OBJECT_NAME, toNodeRequest, NodeResponse } from './node-adapter.mjs';
 
-export const STORE_OBJECT_NAME = 'asryo-store';
 const API = /^\/(api\/|healthz$)/;
+const NOINDEX = { 'X-Robots-Tag': 'noindex, nofollow, noarchive' };
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!API.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex, nofollow' } });
+    if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...NOINDEX } });
+    if (!API.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...NOINDEX } });
     const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
-    return stub.fetch(request);
+    const response = await stub.fetch(request);
+    // The backend is never meant to be indexed, in preview or production.
+    const headers = new Headers(response.headers);
+    headers.set('X-Robots-Tag', NOINDEX['X-Robots-Tag']);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   },
 };
 
@@ -47,63 +51,5 @@ export class AsryoStore extends DurableObject {
       }
     }
     return res.toResponse(request.method);
-  }
-}
-
-export function toNodeRequest(request) {
-  const url = new URL(request.url);
-  const headers = {};
-  for (const [name, value] of request.headers) headers[name.toLowerCase()] = value;
-  // The Node server derives its own origin from these when APP_ORIGIN is unset.
-  headers['x-forwarded-proto'] ??= url.protocol.replace(':', '');
-  headers['x-forwarded-host'] ??= url.host;
-  const body = request.body;
-  return {
-    method: request.method,
-    url: url.pathname + url.search,
-    headers,
-    socket: { remoteAddress: request.headers.get('cf-connecting-ip') || 'unknown' },
-    async *[Symbol.asyncIterator]() {
-      if (!body) return;
-      for await (const chunk of body) yield Buffer.from(chunk);
-    },
-  };
-}
-
-export class NodeResponse extends Writable {
-  constructor() {
-    super();
-    this.statusCode = 200;
-    this.headersSent = false;
-    this.headerMap = new Map();
-    this.chunks = [];
-    this.done = new Promise(resolve => { this.once('finish', resolve); this.once('close', resolve); });
-  }
-  setHeader(name, value) { this.headerMap.set(String(name).toLowerCase(), value); return this; }
-  getHeader(name) { return this.headerMap.get(String(name).toLowerCase()); }
-  hasHeader(name) { return this.headerMap.has(String(name).toLowerCase()); }
-  removeHeader(name) { this.headerMap.delete(String(name).toLowerCase()); }
-  writeHead(status, headers) {
-    this.statusCode = status;
-    if (headers) for (const [name, value] of Object.entries(headers)) this.setHeader(name, value);
-    return this;
-  }
-  _write(chunk, encoding, callback) {
-    this.headersSent = true;
-    this.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-    callback();
-  }
-  end(chunk, encoding, callback) {
-    this.headersSent = true;
-    return super.end(chunk, encoding, callback);
-  }
-  toResponse(method) {
-    const headers = new Headers();
-    for (const [name, value] of this.headerMap) {
-      for (const item of Array.isArray(value) ? value : [value]) headers.append(name, String(item));
-    }
-    const status = this.statusCode;
-    const empty = method === 'HEAD' || status === 204 || status === 304;
-    return new Response(empty ? null : Buffer.concat(this.chunks), { status, headers });
   }
 }

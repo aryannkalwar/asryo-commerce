@@ -1,7 +1,8 @@
 // TEST-ONLY entry, bundled only by `build-backend-worker.mjs --test` for local Miniflare runs.
 // It adds /__test/* hooks so the shared scenario can seed fixtures and inspect rows, as the
 // Node test does with a direct SQLite handle. It is never uploaded to Cloudflare.
-import worker, { AsryoStore, STORE_OBJECT_NAME } from '../backend-worker.mjs';
+import worker, { AsryoStore } from '../backend-worker.mjs';
+import { STORE_OBJECT_NAME } from '../node-adapter.mjs';
 import { saveListing } from '../../commerce.mjs';
 import { importPackage, manifest } from '../../migration.mjs';
 

@@ -1,6 +1,6 @@
 # ASRYO commerce backend on Cloudflare
 
-Status: **built and tested locally in workerd; not yet deployed.** Production, DNS, `main`,
+Status: **built and tested locally in workerd; not yet deployed.** Deployable bundle sha256 `f4ad1b48…` (see `build/backend/backend.mjs.json`). Production, DNS, `main`,
 Railway and live payment settings are untouched.
 
 ## Architecture
@@ -12,7 +12,9 @@ Railway and live payment settings are untouched.
 | Database adapter | `cloudflare/do-sqlite.mjs` | Presents Durable Object SQLite as the `prepare/get/all/run/exec` API the code already uses. |
 | Worker + Durable Object | `cloudflare/backend-worker.mjs` | One SQLite Durable Object (`AsryoStore`, name `asryo-store`) holds the whole store, so every order, stock change and refund is serialised through one transactional database, like the single Node process. Only `/api/*` and `/healthz` are served. |
 | Migration | `migration.mjs`, `scripts/migration-export.mjs` | Railway → Cloudflare copy with reconciliation (below). |
-| Build | `scripts/build-backend-worker.mjs` | Bundles to `deploy/cloudflare-worker/build/backend/backend.mjs` (192 KB, sha256 `03bd78a2…af0da9`). |
+| Build | `scripts/build-backend-worker.mjs` | Bundles to `deploy/cloudflare-worker/build/backend/backend.mjs` (192 KB). |
+| Guarded deploy | `scripts/deploy-backend-preview.mjs` | The only deploy command. Refuses unless: name `asryo-cf-backend-preview`, workers.dev only, no routes/domains, no bindings except its own Durable Object, `STORE_READY=false`, `PAYMENTS_MODE=disabled`, no secrets as plain variables, branch `canonical`, bundle hash = tested build. 7 guard tests. |
+| Route check | `scripts/verify-backend.mjs` | Read-only: health, robots, noindex on every response, store closed, 9 admin endpoints 401, admin login fails closed, foreign-origin writes 403, checkout refused, unsigned webhook refused. 13/13 on the deployable bundle locally. |
 
 ## Tests (all passing, 24 Dec 2026)
 
@@ -61,7 +63,12 @@ Workers Paid includes per month: 1M Durable Object requests, 400,000 GB-s durati
 | Rows written | ~50 per order incl. indexes; 10k orders ≈ 0.5M | 50M | $0 |
 | Storage | < 100 MB for years of orders | 5 GB | $0 |
 
-The account's plan could not be read (billing API 403); Workers Paid ($5/month) is inferred from the live Worker's 10 MB size, which exceeds the Free limit. On Free, SQLite Durable Objects are still available with daily caps (100k rows written/day), which would refuse work rather than bill. Either way the backend adds no expected charge. Traffic above these figures would cost $0.15 per extra million requests.
+**The account's plan is not confirmed.** The billing API refuses this connection (HTTP 403), and the earlier inference (the live Worker is too large for Free) is wrong: Cloudflare now measures Worker size uncompressed with a 64 MiB limit on both plans. The owner must read the plan in the dashboard (Manage account → Billing → Subscriptions) before deployment:
+
+- **Workers Free:** no charges are possible. SQLite Durable Objects run within daily caps (100,000 requests, 13,000 GB-s, 5M rows read, 100,000 rows written, 5 GB stored); beyond a cap, operations fail instead of billing. Workers Builds: 3,000 build minutes/month.
+- **Workers Paid ($5/month, already being paid if this is the plan):** the table above applies, and usage beyond the allowances is billed. Workers Builds: 6,000 minutes/month, then $0.005/minute. A deploy here runs no build step (about a minute per push), so tens of pushes a month use well under 1% of that.
+
+Before relying on automatic deploys on Paid, set a billing notification (Notifications → Billing → Usage-based billing) so any usage above the allowances is reported.
 
 ## Deployment status and blocker
 

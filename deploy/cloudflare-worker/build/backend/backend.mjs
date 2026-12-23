@@ -25,8 +25,6 @@ var init_backups_stub = __esm({
 
 // cloudflare/backend-worker.mjs
 import { DurableObject } from "cloudflare:workers";
-import { Writable } from "node:stream";
-import { Buffer as Buffer2 } from "node:buffer";
 
 // cloudflare/do-sqlite.mjs
 var FORBIDDEN = /^\s*(BEGIN|COMMIT|ROLLBACK|END|SAVEPOINT|RELEASE)\b/i;
@@ -3075,39 +3073,10 @@ if (isMain) {
   }
 }
 
-// cloudflare/backend-worker.mjs
+// cloudflare/node-adapter.mjs
+import { Writable } from "node:stream";
+import { Buffer as Buffer2 } from "node:buffer";
 var STORE_OBJECT_NAME = "asryo-store";
-var API = /^\/(api\/|healthz$)/;
-var backend_worker_default = {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (!API.test(url.pathname)) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } });
-    const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
-    return stub.fetch(request);
-  }
-};
-var AsryoStore = class extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env);
-    this.db = new DoSqliteDatabase(ctx.storage);
-    ctx.blockConcurrencyWhile(async () => {
-      configure({ db: this.db });
-    });
-  }
-  async fetch(request) {
-    const req = toNodeRequest(request);
-    const res = new NodeResponse();
-    try {
-      await handle(req, res);
-      if (!res.writableEnded) await res.done;
-    } catch (error) {
-      if (!res.headersSent) {
-        return Response.json({ error: "Internal server error" }, { status: 500, headers: { "Cache-Control": "no-store" } });
-      }
-    }
-    return res.toResponse(request.method);
-  }
-};
 function toNodeRequest(request) {
   const url = new URL(request.url);
   const headers = {};
@@ -3175,10 +3144,45 @@ var NodeResponse = class extends Writable {
     return new Response(empty ? null : Buffer2.concat(this.chunks), { status, headers });
   }
 };
+
+// cloudflare/backend-worker.mjs
+var API = /^\/(api\/|healthz$)/;
+var NOINDEX = { "X-Robots-Tag": "noindex, nofollow, noarchive" };
+var backend_worker_default = {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", ...NOINDEX } });
+    if (!API.test(url.pathname)) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...NOINDEX } });
+    const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
+    const response = await stub.fetch(request);
+    const headers = new Headers(response.headers);
+    headers.set("X-Robots-Tag", NOINDEX["X-Robots-Tag"]);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+};
+var AsryoStore = class extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.db = new DoSqliteDatabase(ctx.storage);
+    ctx.blockConcurrencyWhile(async () => {
+      configure({ db: this.db });
+    });
+  }
+  async fetch(request) {
+    const req = toNodeRequest(request);
+    const res = new NodeResponse();
+    try {
+      await handle(req, res);
+      if (!res.writableEnded) await res.done;
+    } catch (error) {
+      if (!res.headersSent) {
+        return Response.json({ error: "Internal server error" }, { status: 500, headers: { "Cache-Control": "no-store" } });
+      }
+    }
+    return res.toResponse(request.method);
+  }
+};
 export {
   AsryoStore,
-  NodeResponse,
-  STORE_OBJECT_NAME,
-  backend_worker_default as default,
-  toNodeRequest
+  backend_worker_default as default
 };
