@@ -84,3 +84,10 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 - Earlier evidence: the text "Signature Six" appears on `asryo-wardrobe-30-20261223` and `feature/concept-cart-20261223`; "Summit Edition" and "Cosmic Edition" appear only on `feature/concept-cart-20261223`. Those branches are candidates, not proven sources.
 - Blocked: Railway storefront could not be reached from this session. The Worker's exact source must be exported from the Cloudflare account, or taken from the owner's local machine, before a consolidation plan can be finalised.
 - No Cloudflare, DNS, deployment or ordering changes were made.
+
+## 2026-12-23 — Production source recovery (partial)
+- Completed: read-only inventory of `asryo-public-storefront` version 53 (bindings, observability, 33 bundled modules). Recorded on branch `recovery/asryo-public-storefront-v53` (commit 4d83627) in `docs/RECOVERY_PUBLIC_STOREFRONT_V53.md`. No existing branch was changed.
+- Completed: the bundled `storefront-original.mjs` (141,163 bytes) is the closest match to `deploy/feedback/storefront-original.mjs` on main, staging and feature/concept-cart (141,527 bytes). They are not identical; the diff is still unresolved.
+- Blocked: the full bundle (about 10.4 MB) cannot be exported through the Cloudflare tool. Its 32 other modules are not on any GitHub branch under those names.
+- Needs the owner: export the Worker version from the Cloudflare dashboard, or from the machine where the upload was built, and commit it under `deploy/storefront-v53/` on the recovery branch.
+- Not done: consolidation plan, unified architecture, page styling, COD/Shiprocket/admin test runs in this session. No production, DNS, ordering or payment changes.
