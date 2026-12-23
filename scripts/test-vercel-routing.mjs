@@ -30,6 +30,16 @@ test('no unscoped rewrite sends /api to Railway', ()=>{
   assert.deepEqual(unscoped,[]);
 });
 
+test('contact, shipping and returns resolve to static pages that exist', async()=>{
+  for(const [source,dest] of [['/contact','/contact.html'],['/shipping-policy','/shipping-policy.html'],['/returns','/returns.html']]){
+    const rule=config.rewrites.find(r=>r.source===source);
+    assert.equal(rule?.destination,dest,`${source} rewrite`);
+    const html=await readFile(join(root,'public',dest.slice(1)),'utf8');
+    assert.match(html,/Ordering is not open\./,`${dest} is labelled provisional`);
+    assert.doesNotMatch(html,/₹|\bINR\b|\d+\s*days?\b/i,`${dest} states no price or return window`);
+  }
+});
+
 test('workspace, admin, assets and cron entries are unchanged', ()=>{
   const sources=config.rewrites.map(r=>r.source);
   for(const s of ['/workspace','/fashion-os','/dashboard','/studio','/operations','/manufacturing','/admin','/assets/:path*'])
@@ -63,9 +73,9 @@ test('the release payload keeps the production layout and adds no repo-only page
     const payload=JSON.parse(await readFile(out,'utf8'));
     const names=payload.files.map(f=>f.file);
     assert.ok(names.every(n=>!n.startsWith('src/')),'upload paths carry no src/ prefix');
-    assert.deepEqual([...names].sort(),tree.files.map(f=>f.file).sort(),'same file set as production');
+    assert.deepEqual([...names].sort(),[...tree.files.map(f=>f.file),...(release.add??[])].sort(),'production file set plus the listed additions');
     const inlined=payload.files.filter(f=>'data' in f).map(f=>f.file).sort();
-    assert.deepEqual(inlined,[...release.files,'vercel.json'].sort(),'only listed files change');
+    assert.deepEqual(inlined,[...release.files,...(release.add??[]),'vercel.json'].sort(),'only listed files change or are added');
     for(const page of ['store.html','commerce-admin.html','operations-admin.html','preorders.html','sample-planner.html','inventory.js'])
       assert.ok(!names.includes(page),`${page} must not ship`);
   }finally{

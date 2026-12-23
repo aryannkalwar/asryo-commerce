@@ -1,0 +1,8 @@
+/* ASRYO editorial text pages (contact, shipping, returns). Pairs with editorial.css. */
+.editorial-home .editorial-page{max-width:760px;margin:0 auto;padding:clamp(70px,9vw,120px) clamp(22px,6vw,40px) clamp(80px,10vw,130px);color:var(--ed-paper)}
+.editorial-home .editorial-page .editorial-eyebrow{color:#c9a89a}
+.editorial-home .editorial-page h1{font:400 clamp(46px,7vw,92px)/.95 Georgia,"Times New Roman",serif;letter-spacing:-.06em;margin:0 0 36px;color:#fff5ea}
+.editorial-home .editorial-page h2{font:700 12px/1.5 Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#dbb5a1;margin:40px 0 12px}
+.editorial-home .editorial-page p{font:400 15px/1.85 Arial,sans-serif;color:#ddd0c7;margin:0 0 16px;max-width:640px}
+.editorial-home .editorial-page a{color:#f3caba}
+.editorial-home .editorial-page .editorial-page-note{margin-top:44px;padding-top:20px;border-top:1px solid #ffffff2a;font-size:11px;letter-spacing:.06em;color:#b8a89e}

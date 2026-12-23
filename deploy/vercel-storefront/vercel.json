@@ -36,6 +36,18 @@
       "destination": "/admin.html"
     },
     {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/shipping-policy",
+      "destination": "/shipping-policy.html"
+    },
+    {
+      "source": "/returns",
+      "destination": "/returns.html"
+    },
+    {
       "source": "/api/:path*",
       "has": [
         {
