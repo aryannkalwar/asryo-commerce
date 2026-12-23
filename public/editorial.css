@@ -95,6 +95,17 @@ body.editorial-home{margin:0;background:var(--ed-night);color:var(--ed-paper);fo
 .editorial-home .editorial-lookbook-copy>p:not(.editorial-eyebrow){font:400 14px/1.8 Arial,sans-serif;color:#cfc6bf;margin:0 auto 34px;max-width:345px}
 .editorial-home .editorial-button-outline{border-color:#ddc8b6;background:none;color:#f7f0e8}
 .editorial-home .editorial-button-outline:hover{background:#eee6db;color:#181515}
+.editorial-home .editorial-story{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:620px;background:#37242a;color:#f4e9e1}
+.editorial-home .editorial-story-photo{position:relative;overflow:hidden;min-height:540px;background:#292627}
+.editorial-home .editorial-story-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center top;filter:saturate(.74)}
+.editorial-home .editorial-story-copy{align-self:center;text-align:center;padding:clamp(70px,9vw,120px) clamp(25px,5vw,80px)}
+.editorial-home .editorial-story-copy .editorial-eyebrow{color:#dabeb3}
+.editorial-home .editorial-story-copy h2{font:400 clamp(56px,7vw,110px)/.9 Georgia,serif;letter-spacing:-.07em;margin:22px 0 34px}
+.editorial-home .editorial-story-copy h2 em{color:#d8ae9a}
+.editorial-home .editorial-story-copy>p:not(.editorial-eyebrow){font:400 15px/1.85 Arial,sans-serif;color:#e7d8d2;max-width:430px;margin:0 auto 26px}
+.editorial-home .editorial-story-copy>p.editorial-story-line{font:700 9px/1.6 Arial,sans-serif;letter-spacing:.18em;color:#dabeb3;margin-bottom:36px}
+.editorial-home .editorial-story-copy>a{display:inline-flex;gap:25px;align-items:center;color:#fff9ee;border-bottom:1px solid #e0c5b8;padding:8px 0;font:700 11px Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;text-decoration:none}
+@media(max-width:860px){.editorial-home .editorial-story{grid-template-columns:1fr}.editorial-home .editorial-story-photo{min-height:460px}}
 .editorial-home .editorial-craft{padding:clamp(80px,9vw,125px) clamp(22px,6vw,100px);background:#e8e2da;color:#201c1b}
 .editorial-home .editorial-craft-header{display:grid;grid-template-columns:1fr 1fr;gap:14px 70px;align-items:end;margin-bottom:55px}
 .editorial-home .editorial-craft-header .editorial-eyebrow{grid-column:1/-1;color:#904e58;margin-bottom:0}

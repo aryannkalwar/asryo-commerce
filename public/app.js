@@ -53,7 +53,7 @@ async function load(){
   const aiButton=$('#assistantOpen');
   if(aiButton)aiButton.hidden=!Boolean(state.status.assistant && !state.offlinePreview);
   $('#announceStatus').textContent='Drop 001 — concept preview';
-  $('#heroAvailability').textContent='Drop 001 is in preview. Shopping opens once sizes and stock are confirmed.';
+  $('#heroAvailability').textContent='Design concepts only. Samples, prices and launch dates are not confirmed yet.';
   $('#checkoutUnavailable').hidden=open;
   $('#checkoutForm').hidden=!open;
   if(open){$('#announceStatus').textContent='Cash on delivery only';$('#heroAvailability').textContent='Thoughtful finds, ready to be yours.';$('#catalogIntro').textContent='Explore ASRYO streetwear and oversized essentials.';$('#cartStatus').textContent='Cash on delivery only. Shipping is calculated at checkout.';}

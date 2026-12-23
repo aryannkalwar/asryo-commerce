@@ -48,7 +48,7 @@ jobs:
                       assert logos.nth(i).evaluate('(img) => img.complete && img.naturalWidth > 0'), f'{name}: broken logo element {i}'
                   assert logos.first.get_attribute('src')=='/assets/asryo-black-monogram.webp', f'{name}: header still uses previous logo'
                   assert page.locator('link[rel="icon"]').first.get_attribute('href')=='/assets/asryo-black-favicon.png', f'{name}: wrong favicon'
-                  footer=page.locator('.footer .asryo-logo-footer img')
+                  footer=page.locator('.editorial-footer .asryo-brand-lockup img')
                   assert footer.count()==2, f'{name}: two-part footer emblem missing'
                   for i in range(footer.count()):
                       assert footer.nth(i).evaluate('(img) => img.complete && img.naturalWidth > 0'), f'{name}: footer logo {i} broken'

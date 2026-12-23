@@ -41,7 +41,7 @@ async function refreshApprovedEdit(){
     link.href=href;link.replaceChildren(document.createTextNode(label+' '));
     const arrow=document.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='↗';link.append(arrow);
   }
-  setLink(hero,'Get early access','#early-access');setLink(nav,'Early access','#early-access');
+  setLink(hero,'Join the launch list','#early-access');setLink(nav,'Launch list','#early-access');
   if(!navigator.onLine)return;
   try{
     const response=await fetch('/api/storefront',{credentials:'same-origin',cache:'no-store'});

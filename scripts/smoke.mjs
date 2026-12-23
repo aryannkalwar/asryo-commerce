@@ -150,7 +150,7 @@ try {
   assert.match(homePage,/href="\/speed-division.html"/);
   assert.match(homePage,/href="\/dream-future.html"/);
   assert.match(homePage,/id="faq"/);
-  assert.match(homePage,/THREE IDEAS\./,'curated sample concepts are shown');
+  assert.match(homePage,/THREE CONCEPTS\./,'curated sample concepts are shown');
   assert.match(homePage,/name="design"/,'launch interest includes favorite original design');
   assert.match(homePage,/name="size"/,'launch interest includes non-binding size preference');
   assert.match(homePage,/BEYOND<br><em>ORDINARY\.<\/em>/,'hero introduces ASRYO master brand');
