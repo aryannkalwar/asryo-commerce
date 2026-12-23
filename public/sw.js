@@ -1,7 +1,7 @@
 // ASRYO offline support is strictly for PUBLIC product previews.
 // Never store owner, manufacturing, orders, account details or private APIs in browser caches.
 const CACHE_PREFIX='asryo-';
-const SHELL_CACHE='asryo-public-shell-v13';
+const SHELL_CACHE='asryo-public-shell-v14';
 const DATA_CACHE='asryo-public-data-v4';
 const ASSET_CACHE='asryo-public-assets-v12';
 const PUBLIC_PAGES=new Set([
@@ -21,10 +21,10 @@ const PRIVATE_PATHS=new Set([
 ]);
 const PUBLIC_DATA=new Set(['/api/status','/api/products']);
 const SHELL=[
- '/','/offline.html','/style.css','/editorial.css?v=asryo21-20261223','/editorial.js?v=launch-list-20261223',
+ '/','/offline.html','/style.css','/editorial.css?v=asryo21-20261223','/editorial.js?v=launch-list-20261224',
  '/luxury.css?v=dream-future-20261018','/speed.css?v=image-fit-20261019',
  '/product.css?v=image-fit-20261019','/product-page.js?v=launch-readiness-2',
- '/app.js?v=editorial-20261223','/manifest.webmanifest',
+ '/app.js?v=editorial-20261224','/manifest.webmanifest',
  '/asryo-mark.svg','/brand.css?v=black-emblem-20261024',
  '/assets/asryo-black-monogram.webp','/assets/asryo-black-favicon.png',
  '/assets/asryo-metallic-wordmark.webp',

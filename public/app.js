@@ -25,6 +25,8 @@ function productCard(p){
   return `<article class="product-card" data-product="${escapeHtml(p.id)}"><button class="product-visual" data-detail="${escapeHtml(p.id)}" aria-label="View ${escapeHtml(p.name)}"><img loading="lazy" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}"><span class="preview-tag">${available?'AVAILABLE':'LAUNCH PREVIEW'}</span><span class="product-arrow">↗</span></button><div class="product-meta"><p>${escapeHtml(labels[p.category]||p.category)} <span>· ${escapeHtml(p.type)}</span></p><h3><button data-detail="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button></h3><div class="product-buy"><div class="price-stack">${p.pricePaise==null?'':`<span class="price-context">PREVIEW PRICE</span>`}<strong>${money(p.pricePaise)}</strong></div>${available?`<button class="add-button" data-add="${escapeHtml(p.id)}">Add to bag <span>+</span></button>`:'<span class="muted small">Coming soon</span>'}</div></div></article>`;
 }
 function renderProducts(){
+  // The catalog controls are no longer on the homepage, so there is nothing to render.
+  if(!$('#search')||!$('#categoryFilter')||!$('#resultCount')||!$('#productGrid'))return;
   const term=$('#search').value.trim().toLowerCase();const category=$('#categoryFilter').value;
   const found=state.products.filter(p=>(category==='all'||p.category===category)&&(!term||`${p.name} ${p.category} ${p.type} ${p.description}`.toLowerCase().includes(term)));
   $('#resultCount').textContent=found.length ? `${found.length} ${found.length===1?'piece':'pieces'} in the edit` : '';
@@ -56,8 +58,9 @@ async function load(){
   $('#heroAvailability').textContent='Design concepts only. Samples, prices and launch dates are not confirmed yet.';
   $('#checkoutUnavailable').hidden=open;
   $('#checkoutForm').hidden=!open;
-  if(open){$('#announceStatus').textContent='Cash on delivery only';$('#heroAvailability').textContent='Thoughtful finds, ready to be yours.';$('#catalogIntro').textContent='Explore ASRYO streetwear and oversized essentials.';$('#cartStatus').textContent='Cash on delivery only. Shipping is calculated at checkout.';}
-  else $('#catalogIntro').textContent='Our first streetwear drop is in preview. Clothing is not yet available to order.';
+  const catalogIntro=$('#catalogIntro');
+  if(open){$('#announceStatus').textContent='Cash on delivery only';$('#heroAvailability').textContent='Thoughtful finds, ready to be yours.';if(catalogIntro)catalogIntro.textContent='Explore ASRYO streetwear and oversized essentials.';$('#cartStatus').textContent='Cash on delivery only. Shipping is calculated at checkout.';}
+  else if(catalogIntro)catalogIntro.textContent='Our first streetwear drop is in preview. Clothing is not yet available to order.';
   const contacts=[];if(state.status.supportPhone)contacts.push(`Call ASRYO at ${state.status.supportPhone}`);if(state.status.supportEmail)contacts.push(`email ${state.status.supportEmail}`);if(contacts.length)$('#supportLine').textContent=`Questions? ${contacts.join(' or ')}.`;
   $('#aiDisclosure').textContent=state.status.assistant?'Your question is sent to OpenAI to prepare a shopping reply. Please do not include payment details or sensitive personal information.':'Your message stays on this site while the assistant is in preview mode.';
   renderProducts();renderCart();
@@ -72,13 +75,13 @@ document.addEventListener('click',async event=>{
   if(event.target.closest('.account-open')){await showAccount();return}
   if(event.target.closest('[data-close]')){if(event.target.closest('dialog'))event.target.closest('dialog').close();else closeDrawers();return}
   if(event.target.id==='overlay'){closeDrawers();return}
-  const category=event.target.closest('[data-category-link]');if(category){$('#categoryFilter').value=category.dataset.categoryLink;renderProducts();return}
-  if(event.target.id==='clearSearch'){$('#search').value='';$('#categoryFilter').value='all';renderProducts()}
+  const category=event.target.closest('[data-category-link]');if(category){const filter=$('#categoryFilter');if(filter)filter.value=category.dataset.categoryLink;renderProducts();return}
+  if(event.target.id==='clearSearch'){const search=$('#search'),filter=$('#categoryFilter');if(search)search.value='';if(filter)filter.value='all';renderProducts()}
 });
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
 window.addEventListener('offline',()=>{state.offlinePreview=true;$('#announceStatus').textContent='Offline preview · reconnect to confirm current details';$('#checkoutUnavailable').hidden=false;$('#checkoutForm').hidden=true;renderCart()});
 window.addEventListener('online',()=>load());
-$('#search').addEventListener('input',renderProducts);$('#categoryFilter').addEventListener('change',renderProducts);
+$('#search')?.addEventListener('input',renderProducts);$('#categoryFilter')?.addEventListener('change',renderProducts);
 $('#checkoutOpen').addEventListener('click',()=>{location.href='/checkout';});
 $('#assistantOpen').addEventListener('click',()=>openDrawer('assistantDrawer'));
 

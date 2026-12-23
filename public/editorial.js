@@ -35,8 +35,10 @@ async function refreshApprovedEdit(){
   const grid=document.getElementById('liveEditGrid');
   const hero=document.getElementById('heroPrimary');
   const nav=document.getElementById('launchNav');
-  if(!section||!grid||!hero||!nav)return;
-  section.hidden=true;grid.replaceChildren();
+  // The approved-edit section is optional. Hero and nav still switch to the shop when products are approved.
+  if(!hero||!nav)return;
+  if(section)section.hidden=true;
+  grid?.replaceChildren();
   function setLink(link,label,href){
     link.href=href;link.replaceChildren(document.createTextNode(label+' '));
     const arrow=document.createElement('span');arrow.setAttribute('aria-hidden','true');arrow.textContent='↗';link.append(arrow);
@@ -66,9 +68,9 @@ async function refreshApprovedEdit(){
       imageLink.append(image,el('span','editorial-product-badge',p.profile.mode==='preorder'?'PRE-ORDER':'READY STOCK'));
       const info=el('div','editorial-product-info'),details=el('div');
       details.append(el('span','',p.type||'ASRYO'),el('h3','',p.name),el('p','',currency.format(p.pricePaise/100)+' · incl. applicable GST'));
-      const buy=el('a','','View product ↗');buy.href=href;info.append(details,buy);card.append(imageLink,info);grid.append(card);
+      const buy=el('a','','View product ↗');buy.href=href;info.append(details,buy);card.append(imageLink,info);grid?.append(card);
     }
-    section.hidden=false;
+    if(section)section.hidden=false;
     setLink(hero,'Shop the drop','/shop');setLink(nav,'Shop now','/shop');
   }catch{/* Retain the honest pre-launch experience when the API is unavailable. */}
 }
