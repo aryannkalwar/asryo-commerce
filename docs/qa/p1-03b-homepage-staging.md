@@ -50,8 +50,4 @@ Expected failures on staging: `/api/products`, `/api/status`, `/api/storefront` 
 
 ## Rollback
 
-Production is not changed by this branch until a promotion is approved.
-
-- After a promotion: in Vercel, use Instant Rollback, or run `request_rollback`, to production deployment `dpl_DrTbm8nQWG7rmUrLvAzYEDDSoKUj`, the current production and a rollback candidate. This restores the old homepage and the unscoped `/api` rewrite. No database change is involved.
-- Code: `main` is untouched at `57989a3`. If the branch is merged later, revert the merge commit.
-- Service worker: the new `sw.js` uses shell cache `v14`. After a rollback, the production `sw.js` (`v9`) should install on the next visit and clear the newer caches, the same way each new version clears older ones. Only the first part of the production copy could be read, so confirm this once after any rollback: load the site and check in DevTools → Application → Cache storage that only `v9` caches remain.
+Superseded by `docs/qa/release-readiness-2026-12-24.md`, "Rollback". In short: asryo.com is served by the Cloudflare Worker `asryo-public-storefront`, not by Vercel, so a Vercel rollback does not change the live site. The service-worker cleanup after a Vercel rollback has now been verified on staging: the production `sw.js` (`v9`) removed the newer `v14` and `assets-v12` caches after one homepage visit.
