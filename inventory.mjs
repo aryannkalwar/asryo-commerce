@@ -13,7 +13,51 @@ export function initInventory(db){
   reason TEXT NOT NULL, reference TEXT NOT NULL, payload_hash TEXT, stock_after INTEGER,
   created_at TEXT NOT NULL
  );
- CREATE INDEX IF NOT EXISTS inventory_movements_product ON inventory_movements(product_id,created_at);`);
+ CREATE INDEX IF NOT EXISTS inventory_movements_product ON inventory_movements(product_id,created_at);
+ CREATE TABLE IF NOT EXISTS inventory_returns (
+  id TEXT PRIMARY KEY, order_id TEXT NOT NULL, product_id TEXT NOT NULL REFERENCES products(id),
+  quantity INTEGER NOT NULL CHECK(quantity>0),
+  state TEXT NOT NULL CHECK(state IN ('pending_qc','restocked','damaged')),
+  resolution_note TEXT, created_at TEXT NOT NULL, resolved_at TEXT,
+  UNIQUE(order_id,product_id)
+ );`);
+}
+// Returned units wait in pending QC. They are never sellable until QC approves them.
+// Must be called inside the caller's transaction.
+export function receiveReturn(db,{orderId,productId,quantity}){
+ if(!Number.isSafeInteger(quantity)||quantity<1)fail(400,'Return quantity must be a positive whole number.');
+ const id=`return:${orderId}:${productId}`;
+ if(db.prepare('SELECT 1 FROM inventory_returns WHERE order_id=? AND product_id=?').get(orderId,productId))return {replayed:true};
+ db.prepare("INSERT INTO inventory_returns(id,order_id,product_id,quantity,state,created_at) VALUES(?,?,?,?, 'pending_qc', ?)").run(id,orderId,productId,quantity,at());
+ recordStockMovement(db,{id,productId,delta:0,reason:'return_received',reference:orderId});
+ return {replayed:false};
+}
+// QC outcome: restocked units become sellable; damaged units are recorded as non-sellable and never added back.
+export function resolveReturn(db,{orderId,productId,outcome,note}){
+ if(!['restocked','damaged'].includes(outcome))fail(400,'QC outcome must be restocked or damaged.');
+ const text=String(note||'').trim();
+ if(text.length<3||text.length>250)fail(400,'Enter a QC note of 3–250 characters.');
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  const row=db.prepare("SELECT * FROM inventory_returns WHERE order_id=? AND product_id=?").get(orderId,productId);
+  if(!row)fail(404,'No return found for this order and product.');
+  if(row.state!=='pending_qc')fail(409,'This return has already been through QC.');
+  const id=`return-qc:${orderId}:${productId}`;
+  if(outcome==='restocked'){
+   db.prepare('UPDATE products SET stock=COALESCE(stock,0)+?,updated_at=? WHERE id=?').run(row.quantity,at(),productId);
+   recordStockMovement(db,{id,productId,delta:row.quantity,reason:'return_restocked',reference:text});
+  }else{
+   recordStockMovement(db,{id,productId,delta:0,reason:'return_damaged',reference:text});
+  }
+  db.prepare('UPDATE inventory_returns SET state=?,resolution_note=?,resolved_at=? WHERE id=?').run(outcome,text,at(),row.id);
+  db.exec('COMMIT');return {state:outcome,quantity:row.quantity};
+ }catch(error){db.exec('ROLLBACK');throw error;}
+}
+export function returnBalances(db,productId){
+ const rows=db.prepare('SELECT state,COALESCE(SUM(quantity),0) units FROM inventory_returns WHERE product_id=? GROUP BY state').all(productId);
+ const out={pendingQc:0,damaged:0,restocked:0};
+ for(const r of rows)out[{pending_qc:'pendingQc',damaged:'damaged',restocked:'restocked'}[r.state]]=r.units;
+ return out;
 }
 export function skuMetadata(db,id){return db.prepare('SELECT parent_id AS parentProductId,sku,size,colour,reorder_point AS reorderPoint FROM inventory_skus WHERE product_id=?').get(id)||null;}
 export function hasSkus(db,id){return Boolean(db.prepare('SELECT 1 FROM inventory_skus WHERE parent_id=? LIMIT 1').get(id));}

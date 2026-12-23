@@ -51,13 +51,16 @@ Status labels: **Done** = implemented and checked here. **Tested (simulated)** =
 - [ ] Wire Shiprocket rates into checkout and shipment creation after approval.
 - [ ] Remove or relocate the sourcing document with supplier names (see security finding 1).
 
-## Open COD decisions (found by testing)
-- A returned COD order keeps payment_status `due_on_delivery`. Nothing was collected, but the record does not say so.
-- Stock is not restored automatically on return; it waits for an Inventory QC receipt. Confirm that is the intended process.
+## COD and returns (decided, implemented on staging)
+- [x] Undelivered COD returned to origin: payment_status `not_collected`; fulfilment status `returned` kept separate. Not counted as revenue (operations sales include only delivered orders with paid or collected payment).
+- [x] Returned stock goes to pending QC (`inventory_returns`, state `pending_qc`). It is not sellable and is not restored automatically.
+- [x] QC outcome: `restocked` adds stock once; `damaged` is recorded as non-sellable and never restored. Every step writes an inventory movement (`return_received`, `return_restocked`, `return_damaged`).
+- [x] Tests: 18 COD and QC tests pass (synthetic, in-process).
+- [ ] Not yet built: courier remittance ledger, forward and RTO shipping charge tracking, COD reconciliation and profitability report, return and refund management screens.
 
 ## Blockers
 1. **Live site unreachable from this session.** asryo.com and the Railway host are blocked by the network proxy (HTTP 403). Live verification needs your check or an allowlist change. Checklist: `docs/LIVE_VERIFICATION_CHECKLIST.md`.
-2. **29 archive images are not in this repository or its history.** `design-archive.html` (and `raven-collection.html`) load 57 images from `https://asryo-vercel-storefront.vercel.app`. 29 of those files are not in the repo, and no commit on any branch contains them. Their only copy is on that Vercel deployment, or on your machine. Consolidating the archive needs those original files. I haven't changed those references, so nothing is lost.
+2. **29 archive images are unrecoverable from this session.** They exist on Vercel deployment `dpl_DrTbm8nQWG7rmUrLvAzYEDDSoKUj`, but the connected tools return them truncated or corrupted. Details and recovery steps: `docs/MISSING_ASSETS.md`. Earlier note: `design-archive.html` (and `raven-collection.html`) load 57 images from `https://asryo-vercel-storefront.vercel.app`. 29 of those files are not in the repo, and no commit on any branch contains them. Their only copy is on that Vercel deployment, or on your machine. Consolidating the archive needs those original files. I haven't changed those references, so nothing is lost.
 3. **Razorpay test keys** are needed for simulated-to-real test verification.
 4. **Shiprocket credentials and a pickup pincode** are needed for rate checks. Shipment creation stays blocked until you approve.
 5. **Shiprocket scope** is not confirmed. No storefront integration existed before this pass.

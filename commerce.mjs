@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { skuMetadata, hasSkus, recordStockMovement } from './inventory.mjs';
+import { skuMetadata, hasSkus, recordStockMovement, receiveReturn } from './inventory.mjs';
 import {confirmedUnitCost,couponDiscount} from './operations.mjs';
 
 const fail = (status, message) => { throw Object.assign(new Error(message), {status}); };
@@ -405,8 +405,14 @@ export function updateOrder(db, orderId, input, actor = 'admin') {
       payment=['paid','refund_required'].includes(payment)?'refund_required':'cancelled';
     }
     if(status==='returned' && order.payment_method==='razorpay' && payment==='paid') payment='refund_required';
-    // Returned garments require a physical QC receipt through Inventory before restocking.
-    if(status==='delivered' && order.payment_method==='cash_on_delivery') payment='collected';
+    // Undelivered COD returned to origin: nothing was collected, so it is not revenue.
+    if(status==='returned' && order.payment_method==='cash_on_delivery') payment='not_collected';
+    // Returned stock waits in pending QC; it is restored only after QC approval (resolveReturn).
+    if(status==='returned'){
+      const snap=JSON.parse(checkout.snapshot_json);
+      for(const item of snap.items) if(item.mode==='ready_stock') receiveReturn(db,{orderId,productId:item.id,quantity:item.quantity});
+    }
+        if(status==='delivered' && order.payment_method==='cash_on_delivery') payment='collected';
     db.prepare('UPDATE orders SET status=?,payment_status=?,updated_at=? WHERE id=?').run(status,payment,at(),orderId);
     audit(db,orderId,'status_changed',{from:order.status,to:status,actor});queue(db,orderId,status);
     db.exec('COMMIT');return {ok:true};

@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {initInventory} from '../inventory.mjs';
 import {initCommerce,saveListing,quote,createCheckout,updateOrder,orderDetail,expirePendingOrders} from '../commerce.mjs';
 import {buildAdhocOrder} from '../shiprocket.mjs';
+import {resolveReturn,returnBalances} from '../inventory.mjs';
 
 // Synthetic configuration for cash on delivery on staging. No real merchant, pincode or fee is confirmed.
 const env={NODE_ENV:'test',STORE_READY:'true',HIDE_PUBLIC_PRODUCTS:'false',PUBLIC_BUSINESS_NAME:'Synthetic test store',PUBLIC_SUPPORT_EMAIL:'support@example.test',PUBLIC_SUPPORT_PHONE:'+919876543210',PUBLIC_RETURN_ADDRESS:'Synthetic test address',FULFILMENT_APPROVED:'true',POLICIES_APPROVED:'true',NOTIFICATIONS_APPROVED:'true',RESEND_API_KEY:'synthetic-not-a-key',MAIL_FROM:'test@example.test',APP_ORIGIN:'https://example.test',COD_APPROVED:'true',COD_PINCODES:'302001',SHIPPING_FEE_PAISE:'4900',SHIPPING_GST_BPS:'1800'};
@@ -117,7 +118,7 @@ test('successful COD delivery marks cash collected and keeps the stock sold', as
   assert.equal(stock(db),1,'delivered stock stays deducted');
 });
 
-test('return-to-origin: failed delivery then returned, with current payment and stock behaviour', async()=>{
+test('return-to-origin: undelivered COD is not_collected, stock waits in pending QC', async()=>{
   const db=fixture();const p=await place(db,1);
   for(const s of ['processing','packed']) updateOrder(db,p.orderId,{status:s},'admin');
   updateOrder(db,p.orderId,shipped,'admin');
@@ -125,13 +126,51 @@ test('return-to-origin: failed delivery then returned, with current payment and 
   updateOrder(db,p.orderId,{status:'delivery_failed'},'admin');
   updateOrder(db,p.orderId,{status:'returned'},'admin');
   const o=order(db,p.orderId);
-  assert.equal(o.status,'returned');
-  // FINDING: a returned COD order keeps payment_status 'due_on_delivery'. Nothing was collected,
-  // so this is not a sale, but the record does not say so. Needs a decision (see TRACKER.md).
-  assert.equal(o.payment_status,'due_on_delivery','current behaviour, pending a decision');
-  // Stock is not restored automatically on return; it waits for Inventory QC receipt.
-  assert.equal(stock(db),1,'current behaviour: restock requires QC receipt');
+  assert.equal(o.status,'returned','fulfilment status stays separate');
+  assert.equal(o.payment_status,'not_collected','nothing collected, so not revenue');
+  assert.equal(stock(db),1,'returned stock is not restored automatically');
+  assert.deepEqual(returnBalances(db,'shirt-m'),{pendingQc:1,damaged:0,restocked:0});
   assert.throws(()=>updateOrder(db,p.orderId,{status:'delivered'},'admin'),e=>e.status===400,'a returned order cannot be delivered');
+});
+
+test('pending-QC units are not sellable until QC restocks them', async()=>{
+  const db=fixture();const p=await place(db,1);
+  for(const s of ['processing','packed']) updateOrder(db,p.orderId,{status:s},'admin');
+  updateOrder(db,p.orderId,shipped,'admin');
+  updateOrder(db,p.orderId,{status:'out_for_delivery'},'admin');
+  updateOrder(db,p.orderId,{status:'delivery_failed'},'admin');
+  updateOrder(db,p.orderId,{status:'returned'},'admin');
+  await assert.rejects(place(db,2),e=>e.status===400,'two units cannot be sold while one is in QC');
+  assert.equal(stock(db),1);
+});
+
+test('QC restock makes the returned unit sellable once, and the movement is recorded', async()=>{
+  const db=fixture();const p=await place(db,1);
+  for(const s of ['processing','packed']) updateOrder(db,p.orderId,{status:s},'admin');
+  updateOrder(db,p.orderId,shipped,'admin');
+  updateOrder(db,p.orderId,{status:'out_for_delivery'},'admin');
+  updateOrder(db,p.orderId,{status:'delivery_failed'},'admin');
+  updateOrder(db,p.orderId,{status:'returned'},'admin');
+  const r=resolveReturn(db,{orderId:p.orderId,productId:'shirt-m',outcome:'restocked',note:'Synthetic QC passed'});
+  assert.equal(r.state,'restocked');
+  assert.equal(stock(db),2,'sellable stock restored after QC');
+  assert.deepEqual(returnBalances(db,'shirt-m'),{pendingQc:0,damaged:0,restocked:1});
+  assert.throws(()=>resolveReturn(db,{orderId:p.orderId,productId:'shirt-m',outcome:'restocked',note:'Synthetic second QC'}),e=>e.status===409,'no double restock');
+  assert.equal(stock(db),2);
+  const moves=db.prepare("SELECT reason,delta FROM inventory_movements WHERE product_id='shirt-m' ORDER BY rowid").all().map(m=>m.reason);
+  assert.ok(moves.includes('return_received') && moves.includes('return_restocked'),'full movement history');
+});
+
+test('damaged returns are recorded as non-sellable and never added back to stock', async()=>{
+  const db=fixture();const p=await place(db,1);
+  for(const s of ['processing','packed']) updateOrder(db,p.orderId,{status:s},'admin');
+  updateOrder(db,p.orderId,shipped,'admin');
+  updateOrder(db,p.orderId,{status:'out_for_delivery'},'admin');
+  updateOrder(db,p.orderId,{status:'delivery_failed'},'admin');
+  updateOrder(db,p.orderId,{status:'returned'},'admin');
+  resolveReturn(db,{orderId:p.orderId,productId:'shirt-m',outcome:'damaged',note:'Synthetic torn seam'});
+  assert.equal(stock(db),1,'damaged units are not restored');
+  assert.deepEqual(returnBalances(db,'shirt-m'),{pendingQc:0,damaged:1,restocked:0});
 });
 
 test('delivery failure can be redelivered: shipped again after delivery_failed', async()=>{
