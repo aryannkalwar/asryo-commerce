@@ -43,10 +43,31 @@ test('the release payload carries the scoped config', async()=>{
     const out=join(dir,'payload.json');
     await promisify(execFile)(process.execPath,[join(root,'scripts/prepare-vercel-release.mjs'),out]);
     const payload=JSON.parse(await readFile(out,'utf8'));
-    const entry=payload.files.find(f=>f.file==='vercel.json');
-    assert.ok(entry?.data,'vercel.json must carry its data');
+    const entry=payload.files.find(f=>f.file==='src/vercel.json');
+    assert.ok(entry?.data,'src/vercel.json must carry its data');
     assert.deepEqual(JSON.parse(entry.data),config);
     assert.equal(payload.target,'staging');
+    assert.equal(payload.files.find(f=>f.file==='vercel.json'),undefined,'no root-level vercel.json');
+  }finally{
+    await rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('the release payload keeps the production layout and adds no repo-only pages', async()=>{
+  const tree=JSON.parse(await readFile(join(root,'deploy/snapshots/vercel-storefront-production-tree.json'),'utf8'));
+  const release=JSON.parse(await readFile(join(root,'deploy/vercel-storefront/release-files.json'),'utf8'));
+  const dir=await mkdtemp(join(tmpdir(),'asryo-layout-'));
+  try{
+    const out=join(dir,'payload.json');
+    await promisify(execFile)(process.execPath,[join(root,'scripts/prepare-vercel-release.mjs'),out]);
+    const payload=JSON.parse(await readFile(out,'utf8'));
+    const names=payload.files.map(f=>f.file);
+    assert.ok(names.every(n=>n.startsWith('src/')),'every path is under src/');
+    assert.deepEqual([...names].sort(),tree.files.map(f=>f.file).sort(),'same file set as production');
+    const inlined=payload.files.filter(f=>'data' in f).map(f=>f.file).sort();
+    assert.deepEqual(inlined,[...release.files,'vercel.json'].map(n=>'src/'+n).sort(),'only listed files change');
+    for(const page of ['store.html','commerce-admin.html','operations-admin.html','preorders.html','sample-planner.html','inventory.js'])
+      assert.ok(!names.includes('src/'+page),`${page} must not ship`);
   }finally{
     await rm(dir,{recursive:true,force:true});
   }

@@ -1,0 +1,4 @@
+{
+  "note": "public/ files this release replaces in the production tree. Anything not listed keeps its production copy. Add a file here only when the release is meant to change it.",
+  "files": ["index.html", "app.js", "editorial.css", "editorial.js", "sw.js"]
+}
