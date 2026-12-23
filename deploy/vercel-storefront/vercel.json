@@ -1,0 +1,108 @@
+{
+  "framework": null,
+  "crons": [
+    {
+      "path": "/api/daily",
+      "schedule": "30 2 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/workspace",
+      "destination": "/workspace.html"
+    },
+    {
+      "source": "/fashion-os",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/studio",
+      "destination": "/operations.html"
+    },
+    {
+      "source": "/operations",
+      "destination": "/operations.html"
+    },
+    {
+      "source": "/manufacturing",
+      "destination": "/team.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin.html"
+    },
+    {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "asryo.com"
+        }
+      ],
+      "destination": "https://asryo-web-production.up.railway.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.asryo.com"
+        }
+      ],
+      "destination": "https://asryo-web-production.up.railway.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "asryo-vercel-storefront.vercel.app"
+        }
+      ],
+      "destination": "https://asryo-web-production.up.railway.app/api/:path*"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "https://asryo-web-production.up.railway.app/assets/:path*"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/src-internal/:path*",
+      "destination": "/workspace",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(dashboard.html|operations.html|team.html|workspace.html|fashion-os|dashboard|studio|operations|manufacturing|workspace)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/api/(control|team|creative|ops|daily)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ]
+}
