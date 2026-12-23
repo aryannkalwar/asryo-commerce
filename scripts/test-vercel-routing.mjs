@@ -76,6 +76,10 @@ test('the release payload keeps the production layout and adds no repo-only page
     assert.deepEqual([...names].sort(),[...tree.files.map(f=>f.file),...(release.add??[])].sort(),'production file set plus the listed additions');
     const inlined=payload.files.filter(f=>'data' in f).map(f=>f.file).sort();
     assert.deepEqual(inlined,[...release.files,...(release.add??[]),'vercel.json'].sort(),'only listed files change or are added');
+    for(const f of payload.files.filter(f=>'data' in f)){
+      const bytes=Buffer.from(f.data,f.encoding==='base64'?'base64':'utf8');
+      assert.deepEqual(bytes,await readFile(f.file==='vercel.json'?configPath:join(root,'public',f.file)),`${f.file} payload matches the file byte for byte`);
+    }
     for(const page of ['store.html','commerce-admin.html','operations-admin.html','preorders.html','sample-planner.html','inventory.js'])
       assert.ok(!names.includes(page),`${page} must not ship`);
   }finally{

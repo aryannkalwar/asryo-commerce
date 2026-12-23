@@ -15,9 +15,10 @@ const inline=async(name,path,{adding=false}={})=>{
   const key=PREFIX+name;
   if(adding&&files.has(key))throw new Error(`${key} already exists in the production tree; list it under files, not add`);
   if(!adding&&!files.has(key))throw new Error(`${key} is not in the production tree; list new files under add`);
-  const data=await readFile(path,'utf8');
-  files.set(key,{file:key,data,encoding:'utf-8'});
-  return {file:key,sha:createHash('sha1').update(data).digest('hex'),size:Buffer.byteLength(data)};
+  const bytes=await readFile(path);
+  const text=/\.(html|css|js|mjs|json|txt|xml|svg|webmanifest)$/i.test(name);
+  files.set(key,{file:key,data:text?bytes.toString('utf8'):bytes.toString('base64'),encoding:text?'utf-8':'base64'});
+  return {file:key,sha:createHash('sha1').update(bytes).digest('hex'),size:bytes.length};
 };
 const changed=[];
 for(const name of release.files){
