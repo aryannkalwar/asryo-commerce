@@ -5,7 +5,7 @@
 - Branch `cloudflare-integration` (public repository) = `canonical` (private repository). `main` is untouched.
 - Live site: Worker `asryo-public-storefront` v53 `003f4ac9`, unchanged. Preview storefront: `cf-integration-20261224f`.
 - Run all tests: `npm run check` and, with `MINIFLARE_DIR`, `ESBUILD_DIR` and `CHROME` set, `npm run test:cloudflare`. GitHub runs both on every push to `cloudflare-integration`.
-- **Next task when the backend is deployed:** run `scripts/verify-backend.mjs`, add the service binding `COMMERCE` → `asryo-cf-backend-preview` to `asryo-cf-preview`, then repeat the browser journey there.
+- **Next task when the backend is deployed:** run `scripts/verify-backend.mjs`, add the service binding `COMMERCE` → `asryo-private` to `asryo-cf-preview`, then repeat the browser journey there.
 - **Next tasks that need nobody:** the "Not built" list in `docs/admin-and-integrations.md`, product structured data and social previews, image weight on the homepage, and a rehearsal of the full release on `asryo-release-drill`.
 
 ## What works
@@ -52,7 +52,7 @@ Tell me whether you already have a Shiprocket account. Its API works with your a
 **F. Connect GitHub so the preview backend can deploy** (about 5 minutes; approved 24 Dec)
 0. *Plan check first:* Cloudflare dashboard → Manage account → Billing → Subscriptions. Tell me whether it says Workers Free or Workers Paid. If Paid, also add Notifications → Add → Billing → Usage-based billing, so any usage above the included amounts is emailed to you.
 1. Workers & Pages → Create → Import a repository → Connect GitHub. On GitHub's screen choose **Only select repositories** → `aryannkalwar/asryo-private` (not "All repositories").
-2. Select `asryo-private`. Project name: `asryo-cf-backend-preview` (exactly).
+2. Select `asryo-private`. Project name: `asryo-private` (exactly).
 3. Production branch: `canonical`. Turn **off** builds for non-production branches.
 4. Build command: leave empty. Deploy command: `node scripts/deploy-backend-preview.mjs`. Root directory: `/`.
 5. Don't add variables or secrets now. Save and deploy.

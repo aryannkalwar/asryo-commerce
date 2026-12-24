@@ -13,7 +13,7 @@ Railway and live payment settings are untouched.
 | Worker + Durable Object | `cloudflare/backend-worker.mjs` | One SQLite Durable Object (`AsryoStore`, name `asryo-store`) holds the whole store, so every order, stock change and refund is serialised through one transactional database, like the single Node process. Only `/api/*` and `/healthz` are served. |
 | Migration | `migration.mjs`, `scripts/migration-export.mjs` | Railway → Cloudflare copy with reconciliation (below). |
 | Build | `scripts/build-backend-worker.mjs` | Bundles to `deploy/cloudflare-worker/build/backend/backend.mjs` (about 380 KB, including the dashboard). |
-| Guarded deploy | `scripts/deploy-backend-preview.mjs` | The only deploy command. Refuses unless: name `asryo-cf-backend-preview`, workers.dev only, no routes/domains, no bindings except its own Durable Object, `STORE_READY=false`, `PAYMENTS_MODE=disabled`, no secrets as plain variables, branch `canonical`, bundle hash = tested build. 7 guard tests. |
+| Guarded deploy | `scripts/deploy-backend-preview.mjs` | The only deploy command. Refuses unless: name `asryo-private`, workers.dev only, no routes/domains, no bindings except its own Durable Object, `STORE_READY=false`, `PAYMENTS_MODE=disabled`, no secrets as plain variables, branch `canonical`, bundle hash = tested build. 7 guard tests. |
 | Route check | `scripts/verify-backend.mjs` | Read-only: health, robots, noindex on every response, store closed, 9 admin endpoints 401, admin login fails closed, foreign-origin writes 403, checkout refused, unsigned webhook refused. 15/15 on the deployable bundle locally. |
 
 ## Tests (all passing, 24 Dec 2026)
@@ -72,4 +72,4 @@ Before relying on automatic deploys on Paid, set a billing notification (Notific
 
 ## Deployment status and blocker
 
-The deployable bundle is 192 KB. The Cloudflare connector only accepts uploads that are typed into it, and the account has no Workers Builds (GitHub) connection, so the backend cannot be uploaded from here without transcribing the whole bundle by hand. Options are listed in `project-status.md` (owner step F). Once uploaded, it becomes a separate Worker `asryo-cf-backend-preview` with its own Durable Object namespace and no production bindings, with `STORE_READY=false` and `PAYMENTS_MODE=disabled`.
+The deployable bundle is 192 KB. The Cloudflare connector only accepts uploads that are typed into it, and the account has no Workers Builds (GitHub) connection, so the backend cannot be uploaded from here without transcribing the whole bundle by hand. Options are listed in `project-status.md` (owner step F). Once uploaded, it becomes a separate Worker `asryo-private` with its own Durable Object namespace and no production bindings, with `STORE_READY=false` and `PAYMENTS_MODE=disabled`.

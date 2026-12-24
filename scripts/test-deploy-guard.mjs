@@ -32,3 +32,7 @@ test('live shipping and a production environment are refused', () => {
   assert.match(variant(c => { c.vars.LIVE_SHIPPING_APPROVED = 'true'; }).join(), /live shipping/);
   assert.match(variant(c => { c.vars.NODE_ENV = 'production'; }).join(), /NODE_ENV/);
 });
+test('a different target chosen by Cloudflare is refused', () => {
+  assert.match(checkPreviewConfig(config, { overrideName: 'asryo-public-storefront' }).join(), /would deploy to asryo-public-storefront/);
+  assert.deepEqual(checkPreviewConfig(config, { overrideName: 'asryo-private' }), []);
+});

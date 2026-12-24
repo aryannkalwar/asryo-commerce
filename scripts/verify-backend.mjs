@@ -1,6 +1,6 @@
 // Read-only verification of a deployed commerce backend (preview or, later, production).
 // It never creates records: every write it sends is one the backend must refuse.
-//   node scripts/verify-backend.mjs https://asryo-cf-backend-preview.<subdomain>.workers.dev
+//   node scripts/verify-backend.mjs https://asryo-private.<subdomain>.workers.dev
 // The same checks run in the browser QA page and against a local Miniflare instance.
 export const ADMIN_GETS = ['/api/admin/me', '/api/admin/products', '/api/admin/orders', '/api/admin/inventory', '/api/admin/commerce',
   '/api/admin/commerce/orders', '/api/admin/operations', '/api/admin/early-access', '/api/admin/designs',

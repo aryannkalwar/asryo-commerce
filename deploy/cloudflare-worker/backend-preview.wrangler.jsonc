@@ -3,7 +3,7 @@
 // Deploy only through: node scripts/deploy-backend-preview.mjs (checks isolation, then runs wrangler)
 // It uploads the tested, pre-built bundle as it is (sha256 in build/backend/backend.mjs.json).
 {
-  "name": "asryo-cf-backend-preview",
+  "name": "asryo-private",
   "main": "build/backend/backend.mjs",
   "no_bundle": true,
   "compatibility_date": "2025-09-15",

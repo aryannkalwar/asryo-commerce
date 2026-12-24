@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const configPath = join(root, 'deploy/cloudflare-worker/backend-preview.wrangler.jsonc');
-export const PREVIEW_NAME = 'asryo-cf-backend-preview';
+export const PREVIEW_NAME = 'asryo-private'; // Named by Cloudflare after the connected repository.
 export const PRODUCTION_NAMES = ['asryo-public-storefront'];
 const ALLOWED_KEYS = new Set(['name', 'main', 'no_bundle', 'compatibility_date', 'compatibility_flags', 'workers_dev', 'preview_urls', 'durable_objects', 'migrations', 'vars', 'observability']);
 // NODE_ENV "preview" lets test payment keys and simulated shipping be used later; production refuses both.
@@ -23,7 +23,7 @@ export function parseJsonc(text) {
   return JSON.parse(text.split('\n').filter(line => !/^\s*\/\//.test(line)).join('\n'));
 }
 
-export function checkPreviewConfig(config, { bundle, manifest, branch } = {}) {
+export function checkPreviewConfig(config, { bundle, manifest, branch, overrideName } = {}) {
   const problems = [];
   if (config.name !== PREVIEW_NAME) problems.push(`Worker name must be ${PREVIEW_NAME}, found ${config.name}`);
   if (PRODUCTION_NAMES.includes(config.name)) problems.push('refusing to deploy over a production Worker');
@@ -42,6 +42,8 @@ export function checkPreviewConfig(config, { bundle, manifest, branch } = {}) {
     if (sha !== manifest.sha256) problems.push(`bundle sha256 ${sha} does not match the tested build ${manifest.sha256}`);
     for (const name of PRODUCTION_NAMES) if (bundle.includes(name)) problems.push(`bundle references production Worker ${name}`);
   }
+  // Workers Builds deploys to this name instead of the one in the file, so it is checked too.
+  if (overrideName && overrideName !== PREVIEW_NAME) problems.push(`Cloudflare would deploy to ${overrideName}, not ${PREVIEW_NAME}`);
   if (branch && branch !== 'canonical') problems.push(`deploys run only from branch canonical, not ${branch}`);
   return problems;
 }
@@ -51,7 +53,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const bundlePath = resolve(join(root, 'deploy/cloudflare-worker'), config.main);
   const bundle = readFileSync(bundlePath);
   const manifest = JSON.parse(readFileSync(bundlePath + '.json', 'utf8'));
-  const problems = checkPreviewConfig(config, { bundle: bundle.toString('utf8'), manifest, branch: process.env.WORKERS_CI_BRANCH });
+  const problems = checkPreviewConfig(config, { bundle: bundle.toString('utf8'), manifest, branch: process.env.WORKERS_CI_BRANCH, overrideName: process.env.WRANGLER_CI_OVERRIDE_NAME });
   if (problems.length) { console.error('Preview deploy refused:\n- ' + problems.join('\n- ')); process.exit(1); }
   console.log(`Preview deploy checks passed: ${PREVIEW_NAME}, bundle ${manifest.sha256.slice(0, 12)}…, ordering and payments off.`);
   if (process.argv.includes('--check')) process.exit(0);
