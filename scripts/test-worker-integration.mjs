@@ -17,7 +17,7 @@ async function load(){
   await cp('deploy/cloudflare-worker/preview/preview-entry.mjs',join(dir,'preview-entry.mjs'));
   await cp('deploy/cloudflare-worker/integration/policy-pages.mjs',join(dir,'policy-pages.mjs'));
   await cp('deploy/cloudflare-worker/integration/store-frame.mjs',join(dir,'store-frame.mjs'));
-  await cp('deploy/cloudflare-worker/integration/store-frame-css.mjs',join(dir,'store-frame-css.mjs'));
+  for(const f of ['store-frame-css.mjs','site-frame.mjs'])await cp('deploy/cloudflare-worker/integration/'+f,join(dir,f));
   await writeFile(join(dir,'store.html'),await readFile('public/store.html','utf8'));
   await writeFile(join(dir,'qa-page.mjs'),'export const QA_PAGE="<p>qa</p>";');
   await writeFile(join(dir,'signature-gallery-entry.mjs'),`
@@ -27,6 +27,8 @@ async function load(){
       if(u.pathname==='/')return new Response(globalThis.__home??${JSON.stringify(HOME)},{headers:{'content-type':'text/html; charset=utf-8','content-length':'1','etag':'x','cache-control':'no-cache'}});
       if(u.pathname==='/old')return new Response(null,{status:301,headers:{location:'https://asryo.com/new'}});
       if(u.pathname==='/api/design-vote'){const body=await req.text();return Response.json({origin:req.headers.get('origin'),referer:req.headers.get('referer'),body},{headers:{'set-cookie':'asryo_vote=abc; Domain=asryo.com; Path=/; Secure; HttpOnly'}});}
+      if(['/shop','/hoodies'].includes(u.pathname))return new Response(globalThis.__store??globalThis.__storeHtml,{headers:{'content-type':'text/html; charset=utf-8','content-length':'1'}});
+      if(['/cart','/speed-division.html'].includes(u.pathname))return new Response(globalThis.__pdp,{headers:{'content-type':'text/html; charset=utf-8','etag':'x'}});
       if(u.pathname==='/style.css')return new Response('a{}',{headers:{'content-type':'text/css'}});
       return new Response('nf',{status:404});}};`);
   const release=await import(join(dir,'release-entry.mjs'));
@@ -35,8 +37,8 @@ async function load(){
   return {release,preview,base};
 }
 const m=await load();
-const storeHtml=await readFile('public/store.html','utf8');
-const assets={ASRYO_HD_ASSETS:{fetch:async r=>{const p=new URL(r.url).pathname;return ['/shop','/cart','/account'].includes(p)?new Response(globalThis.__store??storeHtml,{headers:{'content-type':'text/html; charset=utf-8','content-length':'1'}}):new Response('nf',{status:404});}}};
+globalThis.__storeHtml=(await readFile('public/store.html','utf8')).replace('<body>','<body><div role="status" style="background:#f5dfae;color:#181818">DROP 001</div>');
+globalThis.__pdp='<!doctype html><html><head><title>Bag</title><style id="a">.x{}</style></head><body><div role="status" style="background:#f5dfae;color:#181818">DROP 001</div><header class="pdp-top"><nav><a href="/#lookbook">Lookbook</a></nav></header><main id="main"><h1>Shopping bag.</h1><p>costs $& $1</p></main><footer class="pdp-footer">old</footer></body></html>';
 
 test('homepage gets the contrast style and distinct link names', async()=>{
   const r=await m.release.default.fetch(new Request('https://asryo.com/'),{},{});
@@ -90,7 +92,8 @@ test('release layer imports only the v53 entry module', async()=>{
   const src=await readFile('deploy/cloudflare-worker/integration/release-entry.mjs','utf8');
   assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs','./policy-pages.mjs','./store-frame.mjs']);
   const pol=await readFile('deploy/cloudflare-worker/integration/policy-pages.mjs','utf8');
-  assert.ok(!/fetch\(|import /.test(pol),'policy pages make no requests and import nothing');
+  assert.ok(!/fetch\(/.test(pol),'policy pages make no requests');
+  assert.deepEqual([...pol.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./site-frame.mjs']);
   assert.ok(!/fetch\(\s*['"`]http/.test(src),'no outbound requests');
 });
 test('preview presents its own origin as asryo.com on posts and strips cookie domains', async()=>{
@@ -121,13 +124,13 @@ test('grid removal fails open on nested or unexpected markup', ()=>{
 });
 test('policy pages render approved wording in the homepage frame', async()=>{
   for(const [path,h1,phrase] of [['/contact','Contact ASRYO.','Customer support details are being confirmed'],['/shipping-policy','Shipping &amp; delivery.','We do not fabricate dispatch or delivery updates.'],['/returns','Returns &amp; refunds.','Statutory consumer rights apply.'],['/privacy','Your privacy.','We do not sell your details.'],['/terms','Terms &amp; conditions.','not offers of ready stock']]){
-    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),assets,{});
+    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),{},{});
     const html=await r.text();
     assert.equal(r.status,200,path);
     assert.ok(html.includes(`<h1>${h1}</h1>`),path+' h1');
     assert.ok(html.includes(phrase),path+' wording');
-    assert.ok(html.includes('/asryo-flagship.css')&&html.includes('class="nav shell"'),path+' frame');
-    assert.ok(!/SHOP ALL|\/cart|\/hoodies|₹|INR \d/.test(html),path+' no shop links or prices');
+    assert.ok(html.includes('/asryo-flagship.css')&&html.includes('class="nav shell site-nav"'),path+' frame');
+    assert.ok(!/SHOP ALL|pdp-top|topline/.test(html),path+' old shop header gone');
     assert.equal(r.headers.get('x-content-type-options'),'nosniff');
   }
   const head=await m.release.default.fetch(new Request('https://asryo.com/terms/',{method:'HEAD'}),{},{});
@@ -136,27 +139,36 @@ test('policy pages render approved wording in the homepage frame', async()=>{
   assert.equal(await other.text(),'bare base');
 });
 
-test('store pages get the homepage frame and keep store.js hooks', async()=>{
-  for(const path of ['/shop','/cart','/account']){
-    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),assets,{});
+test('store pages get the shared frame and keep store.js hooks', async()=>{
+  for(const path of ['/shop','/hoodies']){
+    const r=await m.release.default.fetch(new Request('https://asryo.com'+path),{},{});
     const html=await r.text();
     assert.equal(r.headers.get('content-length'),null);
-    assert.match(html,/<header class="nav shell store-nav">/);
-    assert.match(html,/asryo-black-monogram\.webp/);
-    assert.match(html,/href="\/asryo-flagship\.css"/);
-    assert.ok(!html.includes('href="/store.css"'),'old store stylesheet replaced');
-    assert.ok(!html.includes('class="topline"'),'old topline removed');
-    for(const id of ['bagCount','toast','year','main'])assert.match(html,new RegExp('id="'+id+'"'),id);
+    assert.match(html,/<header class="nav shell site-nav">/);assert.match(html,/href="\/asryo-flagship\.css"/);
+    assert.ok(!html.includes('href="/store.css"')&&!html.includes('class="topline"')&&!html.includes('#f5dfae'),'old frame removed');
+    for(const id of ['bagCount','toast','year','main'])assert.equal(html.split('id="'+id+'"').length,2,id+' appears once');
     assert.match(html,/<script type="module" src="\/store\.js"><\/script>/,'store application unchanged');
     assert.equal((html.match(/<header/g)||[]).length,1);assert.equal((html.match(/<footer/g)||[]).length,1);
   }
 });
-test('store frame fails open on unexpected markup and leaves other paths alone', async()=>{
+test('bag, account and concept pages get the same frame with their content unchanged', async()=>{
+  const html=await (await m.release.default.fetch(new Request('https://asryo.com/cart'),{},{})).text();
+  assert.match(html,/<header class="nav shell site-nav">/);assert.match(html,/href="\/cart" aria-current="page"/);
+  assert.ok(!html.includes('pdp-top')&&!html.includes('pdp-footer')&&!html.includes('/#lookbook'));
+  assert.match(html,/<main id="main"><h1>Shopping bag\.<\/h1><p>costs \$& \$1<\/p><\/main>/);
+  assert.ok(html.indexOf('/asryo-flagship.css')<html.indexOf('<style id="a">'),'page styles still override the flagship sheet');
+  const concept=await (await m.release.default.fetch(new Request('https://asryo.com/speed-division.html'),{},{})).text();
+  const head=h=>h.match(/<header[\s\S]*?<\/header>/)[0].replace(' aria-current="page"','');
+  assert.equal(head(concept),head(html),'identical header on every page');
+});
+test('information pages use the same header and footer', async()=>{
+  const html=await (await m.release.default.fetch(new Request('https://asryo.com/contact'),{},{})).text();
+  assert.match(html,/<header class="nav shell site-nav">/);assert.match(html,/site-footer/);
+});
+test('frame fails open on unexpected markup and leaves other paths alone', async()=>{
   globalThis.__store='<html><head></head><body><main id="main">x</main></body></html>';
-  const r=await m.release.default.fetch(new Request('https://asryo.com/shop'),assets,{});
+  const r=await m.release.default.fetch(new Request('https://asryo.com/shop'),{},{});
   assert.equal(await r.text(),globalThis.__store);delete globalThis.__store;
-  const noAssets=await m.release.default.fetch(new Request('https://asryo.com/shop'),{},{});
-  assert.equal(noAssets.status,404,'without the assets binding the v53 chain answers as before');
   const css=await m.release.default.fetch(new Request('https://asryo.com/style.css'),{},{});
   assert.equal(await css.text(),'a{}');
 });

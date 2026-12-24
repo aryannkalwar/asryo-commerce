@@ -8,28 +8,29 @@ import { createHash } from 'node:crypto';
 
 const sha = s => createHash('sha256').update(s).digest('hex');
 const base = process.argv[2] || 'HEAD';
-const dir = 'deploy/cloudflare-worker/integration/';
+const files = { 'release-entry.mjs': 'integration', 'policy-pages.mjs': 'integration', 'store-frame.mjs': 'integration', 'store-frame-css.mjs': 'integration',
+  'site-frame.mjs': 'integration', 'preview-entry.mjs': 'preview' };
 const changed = {}, added = {}, expected = {};
-for (const name of ['release-entry.mjs', 'policy-pages.mjs']) {
-  const before = execFileSync('git', ['show', `${base}:${dir}${name}`], { encoding: 'utf8' });
-  const after = readFileSync(dir + name, 'utf8');
-  expected[name] = sha(after);
+for (const [name, folder] of Object.entries(files)) {
+  const path = `deploy/cloudflare-worker/${folder}/${name}`;
+  const after = readFileSync(path, 'utf8'); expected[name] = sha(after);
+  let before = null;
+  try { before = execFileSync('git', ['show', `${base}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* new file */ }
   if (before === after) continue;
-  // Line-level edits: each contiguous changed region becomes [oldText, newText] with context.
-  const a = before.split('\n'), b = after.split('\n'); const edits = [];
+  if (before === null) { added[name] = after; continue; }
+  const a = before.split('\n'), b = after.split('\n'), edits = [];
   let i = 0, j = 0;
   while (i < a.length || j < b.length) {
     if (a[i] === b[j]) { i++; j++; continue; }
     let found = null;
     for (let d = 1; d < 400 && !found; d++) for (let x = 0; x <= d; x++) { const y = d - x; if (a[i + x] !== undefined && a[i + x] === b[j + y] && a[i + x + 1] === b[j + y + 1]) { found = [x, y]; break; } }
     const [x, y] = found || [a.length - i, b.length - j];
-    const ctxBefore = a[i - 1] ?? '', ctxAfter = a[i + x] ?? '';
-    edits.push([[ctxBefore, ...a.slice(i, i + x), ctxAfter].join('\n'), [ctxBefore, ...b.slice(j, j + y), ctxAfter].join('\n')]);
+    const pre = i ? [a[i - 1]] : [], post = i + x < a.length ? [a[i + x]] : [];
+    edits.push([[...pre, ...a.slice(i, i + x), ...post].join('\n'), [...pre, ...b.slice(j, j + y), ...post].join('\n')]);
     i += x; j += y;
   }
-  changed[name] = { before: sha(before), edits };
+  if (JSON.stringify(edits).length < after.length) changed[name] = { before: sha(before), edits }; else added[name] = after;
 }
-for (const name of ['store-frame.mjs', 'store-frame-css.mjs']) { added[name] = readFileSync(dir + name, 'utf8'); expected[name] = sha(added[name]); }
 
 const code = `async () => {
 const name='asryo-cf-preview';

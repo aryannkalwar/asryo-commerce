@@ -6,3 +6,7 @@ data/*.sqlite
 data/*.sqlite-shm
 data/*.sqlite-wal
 *.log
+
+# Local build output, never deployed
+deploy/cloudflare-worker/build/backend/backend-test.mjs*
+deploy/cloudflare-worker/build/preview-update.js

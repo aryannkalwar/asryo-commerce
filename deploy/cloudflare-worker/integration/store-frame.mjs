@@ -1,43 +1,56 @@
-// Store pages (shop, product, cart, checkout, account, orders, saved) in the homepage's
-// premium frame. The store application itself (store.js, its markup inside <main>, and the
-// API calls it makes) is unchanged; only the frame around it is replaced:
-//   - old topline + "ASRYO®" text header → homepage header with the ASRYO monogram
-//   - old dark footer → homepage footer
-//   - store.css → the same rules minus the old frame (store-frame-css.mjs), after the
-//     flagship stylesheet, so page typography and colour match the homepage.
-// Element ids store.js depends on are kept: bagCount, toast, year. Fails open: if the page
-// markup no longer matches, it is served unchanged.
+// Puts the shared header, footer and homepage typography around two kinds of existing page.
+// Page content, scripts and API calls are unchanged. Fails open: markup that no longer
+// matches is served as it is.
+//   store application (store.html + store.js): /shop, categories, /product, /size-guide …
+//   preview pages with the dark "pdp" header: bag, checkout, account, saved, tracking, concepts
 import { STORE_CSS } from './store-frame-css.mjs';
-import { FOOT } from './policy-pages.mjs';
+import { siteHeader, SITE_FOOTER, SITE_STYLE } from './site-frame.mjs';
 
-export const STORE_PATHS = new Set(['/shop', '/oversized-t-shirts', '/hoodies', '/tracksuits', '/new-arrivals', '/collections',
-  '/product', '/size-guide', '/cart', '/checkout', '/account', '/my-orders', '/wishlist']);
+export const FRAMED_PATHS = new Set(['/shop', '/oversized-t-shirts', '/hoodies', '/tracksuits', '/new-arrivals', '/collections',
+  '/product', '/size-guide', '/cart', '/checkout', '/account', '/my-orders', '/wishlist', '/track', '/track.html',
+  '/speed-division.html', '/dream-future.html', '/shadowbound.html']);
 
-const BRAND = '<a class="brand" href="/" aria-label="ASRYO home"><img src="/assets/asryo-black-monogram.webp" width="38" height="38" alt="">ASRYO<span>.</span></a>';
-const STORE_NAV = '<a href="/shop">Shop</a><a href="/oversized-t-shirts">T-shirts</a><a href="/hoodies">Hoodies</a><a href="/tracksuits">Tracksuits</a><a href="/#story">Our story</a>';
-const HEADER = `<header class="nav shell store-nav">${BRAND}<nav aria-label="Store navigation">${STORE_NAV}</nav>`
-  + '<div class="store-tools"><a href="/wishlist">Saved</a><a href="/account">Account</a><a href="/cart">Bag <span id="bagCount">0</span><span class="six-sr"> items</span></a></div></header>';
-const FOOTER = `<footer class="shell footer">${'<div>' + BRAND.replace(' aria-label="ASRYO home"', '') + '<p>BEYOND ORDINARY.</p></div>'}`
-  + `<nav aria-label="Footer navigation">${FOOT}</nav><p class="footer-note">© <span id="year"></span> ASRYO / India · Design preview · Purchases are not available.</p></footer>`;
+const FLAGSHIP = '<link rel="stylesheet" href="/asryo-flagship.css">';
+const NOTICE = '<div class="announcement" role="status">Drop 001 · Collection preview — online orders and accounts are not open yet</div>';
+const YELLOW = /<div role="status" style="background:#f5dfae[^"]*">[\s\S]*?<\/div>/;
 
-const FRAME_STYLE = '.store-nav{gap:24px}'
-  + '.store-tools{display:flex;gap:18px;align-items:center;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}'
-  + '.store-tools a{text-decoration:none}.store-tools a:hover,.store-tools a:focus-visible{text-decoration:underline;text-underline-offset:4px}'
-  + '.store-tools #bagCount{display:inline-block;min-width:20px;border:1px solid currentColor;padding:1px 5px;margin-left:4px;text-align:center}'
-  + '#main h1{font-size:clamp(44px,7vw,88px);line-height:.95;letter-spacing:-.06em;text-transform:none}'
-  + '#main{min-height:60vh}'
-  + '#main p a,#main .notice a,#main .small a,#main .message a{text-decoration:underline;text-underline-offset:4px}'
-  + '.six-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}'
-  + '@media(max-width:1000px){.store-nav{flex-wrap:wrap;padding-block:12px}.store-nav nav{display:flex;position:static;box-shadow:none;background:none;padding:6px 0 2px;flex-direction:row;flex-wrap:wrap;gap:10px 18px;width:100%;order:3}}';
+const STORE_STYLE = ':root{--paper:#f7f6f3;--ink:#101011;--muted:#5d5d5b;--line:#d9d6d0;--accent:#a99579}#main{padding-inline:clamp(20px,5vw,84px)}#main .notice{background:#efede8}#main .eyebrow{color:#735f41}#main h1{font-size:clamp(44px,7vw,88px);line-height:.95;letter-spacing:-.06em;text-transform:none}#main{min-height:60vh}'
+  + '#main .account-box{max-width:none;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}#main .account-box:not([method]){display:block;max-width:560px}'
+  + '#main form.account-box label{flex-basis:auto;margin:0;align-self:center}#main form.account-box input,#main form.account-box select{flex:1 1 220px;width:auto}#main .grid{margin-top:16px}#main .account-box+.eyebrow{margin-top:34px}@media(max-width:640px){#main form.account-box label,#main form.account-box input,#main form.account-box select,#main form.account-box button{flex:1 0 100%}}'
+  + '#main p a,#main .notice a,#main .small a,#main .message a{text-decoration:underline;text-underline-offset:4px}';
 
-export function frameStoreHtml(html) {
-  const header = html.match(/<header>[\s\S]*?<\/header>/);
-  const footer = html.match(/<footer>[\s\S]*?<\/footer>/);
+// The preview pages set headings in Georgia on a cream ground; the homepage uses heavy sans on paper.
+const PREVIEW_STYLE = ':root{--paper:#f7f6f3;--ink:#101011;--muted:#5d5d5b;--line:#d9d6d0}body{background:#f7f6f3;color:#101011;font-family:Arial,Helvetica,sans-serif}'
+  + '#main h1,#main h2,#main h3,#main .related-name{font-family:Arial,Helvetica,sans-serif;font-weight:800}'
+  + '#main h1{font-size:clamp(44px,7vw,88px);line-height:.95;letter-spacing:-.06em}#main h2{letter-spacing:-.045em}#main .related-name{letter-spacing:-.02em;font-size:20px}'
+  + '#main .eyebrow,#main .shopping-status{color:#735f41}#main .shopping-summary{background:#efede8;border-color:#d9d6d0}#main .shop-symbol{background:#e9e6df}'
+  + '#main .summary-line{border-color:#d9d6d0}#main .shopping-panel .eyebrow{font-size:11px;margin:0 0 14px}#main #savedTitle{font-size:clamp(24px,2.6vw,34px);margin:0 0 12px}.site-footer{background:none;color:inherit}';
+
+export function frameHtml(html, path = '') {
+  if (html.includes('id="asryo-site-frame"')) return html;
+  if (html.includes('<header class="pdp-top">')) return framePreview(html, path);
+  return frameStore(html, path);
+}
+
+function swap(html, header, footer, headerHtml, style) {
+  // Function replacements: the inserted text must not be read for $-patterns.
+  return html.replace(YELLOW, () => NOTICE).replace(header, () => headerHtml).replace(footer, () => SITE_FOOTER)
+    .replace('</head>', () => `<style id="asryo-site-frame">${style}${SITE_STYLE}</style></head>`);
+}
+
+function frameStore(html, path) {
   const link = '<link rel="stylesheet" href="/store.css">';
-  if (!header || !footer || !html.includes(link) || !html.includes('id="main"') || html.includes('id="asryo-store-frame"')) return html;
-  return html
-    .replace(link, `<link rel="stylesheet" href="/asryo-flagship.css"><style id="asryo-store-frame">${STORE_CSS}${FRAME_STYLE}</style>`)
-    .replace(/<div class="topline">[\s\S]*?<\/div>/, '')
-    .replace(header[0], HEADER)
-    .replace(footer[0], FOOTER);
+  const header = /<header>[\s\S]*?<\/header>/, footer = /<footer>[\s\S]*?<\/footer>/;
+  if (!header.test(html) || !footer.test(html) || !html.includes(link) || !html.includes('id="main"')) return html;
+  const out = html.replace(link, () => FLAGSHIP).replace(/<div class="topline">[\s\S]*?<\/div>/, '');
+  return swap(out, header, footer, siteHeader(path, { bagCount: true }), STORE_CSS + STORE_STYLE);
+}
+
+function framePreview(html, path) {
+  const header = /<header class="pdp-top">[\s\S]*?<\/header>/, footer = /<footer class="pdp-footer">[\s\S]*?<\/footer>/;
+  const firstStyle = html.search(/<style\b/);
+  if (!header.test(html) || !footer.test(html) || firstStyle < 0 || !html.includes('</head>')) return html;
+  // Flagship first, so the page's own layout rules still win where they overlap.
+  const out = html.slice(0, firstStyle) + FLAGSHIP + html.slice(firstStyle);
+  return swap(out, header, footer, siteHeader(path), PREVIEW_STYLE);
 }

@@ -3,6 +3,8 @@
 // Only the page frame changes: homepage header, footer and stylesheet instead of the old shop header
 // (Shop all / T-shirts / Hoodies / Tracksuits / Bag), which pointed at a store that is not open.
 
+import { siteHeader, SITE_FOOTER, SITE_STYLE } from './site-frame.mjs';
+
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // Each block: ['p', text] | ['h2', text] | ['p-html', trusted html built here]
@@ -75,11 +77,8 @@ export const PAGES = {
   },
 };
 
-export const NAV = '<a href="/#edits">Collection</a><a href="/experience">Experiences</a><a href="/#story">Our story</a><a href="/#fit">Size guide</a><a href="/vote">Vote</a>';
-export const FOOT = '<a href="/#edits">Collection</a><a href="/experience#lookbooks">Lookbooks</a><a href="/#fit">Size guide</a><a href="/about.html">About</a><a href="/design-archive.html">Design archive</a><a href="/wishlist">Saved designs</a><a href="/contact">Contact</a><a href="/policies.html">Policies</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/track.html">Order tracking</a>';
 
 const STYLE = '<style>'
-  + '.notice{background:#101011;color:#f4f2ed;text-align:center;font:700 11px/1.4 Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:10px 16px}'
   + '.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:20}'
   + '.policy{max-width:760px;padding-block:clamp(48px,8vw,104px) clamp(56px,8vw,112px)}'
   + '.policy .eyebrow{color:#735f41;font-size:11px;font-weight:800;letter-spacing:.17em;text-transform:uppercase;margin:0 0 18px}'
@@ -88,7 +87,7 @@ const STYLE = '<style>'
   + '.policy p{font-size:17px;line-height:1.65;color:#2b2b2a;margin:0 0 16px;max-width:66ch}'
   + '.policy a{text-decoration:underline;text-underline-offset:4px}'
   + '.policy .provisional{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:#555}'
-  + '@media(max-width:1000px){.nav{flex-wrap:wrap;padding-block:12px}.nav nav{display:flex;position:static;box-shadow:none;background:none;padding:6px 0 2px;flex-direction:row;flex-wrap:wrap;gap:10px 18px;width:100%}}'
+  + SITE_STYLE
   + '</style>';
 
 export function renderPolicy(path) {
@@ -101,12 +100,10 @@ export function renderPolicy(path) {
     + `<link rel="canonical" href="https://asryo.com${path}"><link rel="icon" href="/assets/asryo-black-favicon.png">`
     + '<link rel="stylesheet" href="/asryo-flagship.css">' + STYLE + '</head><body>'
     + '<a class="skip" href="#main">Skip to content</a>'
-    + '<div class="notice" role="status">Drop 001 · Collection preview — online orders not open</div>'
-    + '<header class="nav shell"><a class="brand" href="/" aria-label="ASRYO home"><img src="/assets/asryo-black-monogram.webp" width="38" height="38" alt="">ASRYO<span>.</span></a>'
-    + `<nav aria-label="Main navigation">${NAV}</nav><a class="nav-action" href="/wishlist">Saved designs ↗</a></header>`
+    + '<div class="announcement" role="status">Drop 001 · Collection preview — online orders and accounts are not open yet</div>'
+    + siteHeader(path)
     + `<main id="main" class="shell policy"><p class="eyebrow">ASRYO / The details</p><h1>${esc(page.h1)}</h1>${body}`
     + '<p class="provisional">Provisional pre-launch information. Ordering is not open.</p></main>'
-    + '<footer class="shell footer"><div><a class="brand" href="/"><img src="/assets/asryo-black-monogram.webp" width="38" height="38" alt="">ASRYO<span>.</span></a><p>BEYOND ORDINARY.</p></div>'
-    + `<nav aria-label="Footer navigation">${FOOT}</nav><p class="footer-note">Design preview · Purchases are not available.</p></footer>`
+    + SITE_FOOTER
     + '</body></html>';
 }
