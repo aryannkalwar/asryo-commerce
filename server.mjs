@@ -347,7 +347,7 @@ async function handle(req, res) {
       const email=String(input.email || '').trim().toLowerCase();
       if (email.length > 254 || !/^[^\s@]{1,64}@[^\s@]+\.[^\s@]+$/.test(email) || input.consent !== true)
         return json(res,400,{error:'Enter a valid email and agree to receive ASRYO launch updates.'});
-      const designChoices=new Set(['speed-division','dream-future','shadowbound','raven','other','not-sure']);
+      const designChoices=new Set(['speed-division','dream-future','shadowbound','beyond-ordinary','raven','other','not-sure']);
       const sizeChoices=new Set(['S','M','L','XL','XXL','not-sure']);
       const design=String(input.design||'not-sure');
       const size=String(input.size||'not-sure');
