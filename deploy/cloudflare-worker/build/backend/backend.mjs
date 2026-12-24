@@ -3402,7 +3402,8 @@ function rateLimit(req, res, key, limit, windowMs) {
   }
   if (bucket.count > limit) {
     res.setHeader("Retry-After", String(Math.ceil((bucket.until - at8) / 1e3)));
-    json(res, 429, { error: "Too many requests. Please wait and try again." });
+    const minutes = Math.max(1, Math.ceil((bucket.until - at8) / 6e4));
+    json(res, 429, { error: `Too many attempts. Please wait ${minutes} minute${minutes === 1 ? "" : "s"} and try again.` });
     return false;
   }
   return true;
@@ -3710,7 +3711,7 @@ async function handle(req, res) {
       const input = await jsonBody(req, 12 * 1024);
       const email = String(input.email || "").trim().toLowerCase();
       const customer = db.prepare("SELECT id,email,password_hash,verified_at FROM customers WHERE email=?").get(email);
-      if (!customer || !await passwordMatches(String(input.password || ""), customer.password_hash)) return json(res, 401, { error: "Email or password is incorrect." });
+      if (!customer || !await passwordMatches(String(input.password || ""), customer.password_hash)) return json(res, 401, { error: "Email or password is incorrect. New here? Create an account first." });
       if (!customer.verified_at) return json(res, 403, { error: "Verify your email before signing in." });
       const token = randomBytes2(32).toString("base64url");
       db.prepare("INSERT INTO sessions(token_hash,customer_id,expires_at,created_at) VALUES(?,?,?,?)").run(hash(token), customer.id, Date.now() + 30 * 24 * 60 * 60 * 1e3, now2());

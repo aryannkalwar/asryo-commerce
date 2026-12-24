@@ -1,5 +1,5 @@
 {
   "file": "deploy/cloudflare-worker/build/backend/backend.mjs",
-  "bytes": 383990,
-  "sha256": "0da957ca72b6a998f31e2918a7ff44a4c00a77bce45f842793791793828dbd61"
+  "bytes": 384142,
+  "sha256": "bec0a86fac8cb9e490fcbd704fbe779947741f0238851fe7ae3165ca08fc55b7"
 }
