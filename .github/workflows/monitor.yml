@@ -1,0 +1,19 @@
+name: Site monitor
+# GitHub runs schedules only from the default branch, so this starts working once it is on main.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'aryannkalwar/asryo-commerce'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24.0"
+      - run: node scripts/monitor-site.mjs https://asryo.com

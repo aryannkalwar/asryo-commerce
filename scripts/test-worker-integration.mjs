@@ -17,7 +17,7 @@ async function load(){
   await cp('deploy/cloudflare-worker/preview/preview-entry.mjs',join(dir,'preview-entry.mjs'));
   await cp('deploy/cloudflare-worker/integration/policy-pages.mjs',join(dir,'policy-pages.mjs'));
   await cp('deploy/cloudflare-worker/integration/store-frame.mjs',join(dir,'store-frame.mjs'));
-  for(const f of ['store-frame-css.mjs','site-frame.mjs'])await cp('deploy/cloudflare-worker/integration/'+f,join(dir,f));
+  for(const f of ['store-frame-css.mjs','site-frame.mjs','commerce-gate.mjs'])await cp('deploy/cloudflare-worker/integration/'+f,join(dir,f));
   await writeFile(join(dir,'store.html'),await readFile('public/store.html','utf8'));
   await writeFile(join(dir,'qa-page.mjs'),'export const QA_PAGE="<p>qa</p>";');
   await writeFile(join(dir,'signature-gallery-entry.mjs'),`
@@ -90,7 +90,7 @@ test('preview robots.txt disallows everything', async()=>{
 });
 test('release layer imports only the v53 entry module', async()=>{
   const src=await readFile('deploy/cloudflare-worker/integration/release-entry.mjs','utf8');
-  assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs','./policy-pages.mjs','./store-frame.mjs']);
+  assert.deepEqual([...src.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./signature-gallery-entry.mjs','./policy-pages.mjs','./commerce-gate.mjs','./store-frame.mjs']);
   const pol=await readFile('deploy/cloudflare-worker/integration/policy-pages.mjs','utf8');
   assert.ok(!/fetch\(/.test(pol),'policy pages make no requests');
   assert.deepEqual([...pol.matchAll(/^import .* from '(.+)';$/gm)].map(x=>x[1]),['./site-frame.mjs']);
@@ -178,4 +178,14 @@ test('generated store CSS has no old-frame rules and keeps product styles', asyn
   assert.ok(!/:root\{[^}]*font-family/.test(STORE_CSS));
   const src=await readFile('public/store.css','utf8');
   for(const sel of ['.product','.bag','.checkout'])if(src.includes(sel+'{')||src.includes(sel+' '))assert.ok(STORE_CSS.includes(sel),sel);
+});
+
+test('with a commerce binding, API and store pages reach the backend; votes and other pages do not', async()=>{
+  const seen=[];const env={COMMERCE:{fetch:async r=>{const p=new URL(r.url);seen.push(r.method+' '+p.host+p.pathname);return p.pathname==='/store.html'?new Response(globalThis.__storeHtml,{headers:{'content-type':'text/html'}}):Response.json({ok:true},{headers:{'set-cookie':'asryo_session=x; Path=/; HttpOnly'}});}}};
+  const api=await m.preview.default.fetch(new Request('https://p.workers.dev/api/auth/login',{method:'POST',headers:{origin:'https://p.workers.dev'},body:'{}'}),env,{});
+  assert.equal((await api.json()).ok,true);assert.match(api.headers.get('set-cookie'),/^asryo_session=x/);assert.equal(seen[0],'POST p.workers.dev/api/auth/login','the backend sees the preview address');
+  const cart=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),env,{})).text();assert.match(cart,/src="\/store\.js"/);assert.match(cart,/site-nav/);
+  seen.length=0;const vote=await m.preview.default.fetch(new Request('https://p.workers.dev/api/design-vote',{method:'POST',body:'{}'}),env,{});assert.equal((await vote.json()).body,'{}');await m.preview.default.fetch(new Request('https://p.workers.dev/'),env,{});assert.deepEqual(seen,[]);
+  const without=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),{},{})).text();assert.match(without,/Shopping bag\./,'no binding: closed-store page as today');
+  const broken=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),{COMMERCE:{fetch:async()=>new Response('x',{status:500})}},{})).text();assert.match(broken,/Shopping bag\./,'backend down: closed-store page');
 });

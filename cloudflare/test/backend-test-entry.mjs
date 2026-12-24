@@ -26,6 +26,7 @@ export class TestAsryoStore extends AsryoStore {
       const { id, profile } = await request.json();
       return Response.json({ value: saveListing(this.db, id, profile) ?? null });
     }
+    if (pathname === '/__test/alarm') { const before = await this.ctx.storage.getAlarm(); await this.alarm(); return Response.json({ value: { before, after: await this.ctx.storage.getAlarm() } }); }
     if (pathname === '/__test/manifest') return Response.json({ value: manifest(this.db) });
     if (pathname === '/__test/import') {
       const { pkg, options } = await request.json();

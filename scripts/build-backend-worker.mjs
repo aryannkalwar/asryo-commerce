@@ -28,6 +28,14 @@ const stubBackups = {
   },
 };
 
+const rawFiles = {
+  name: 'raw-files',
+  setup(build) {
+    build.onResolve({ filter: /^raw:/ }, args => ({ path: join(args.resolveDir, args.path.slice(4)), namespace: 'raw' }));
+    build.onLoad({ filter: /.*/, namespace: 'raw' }, async args => ({ contents: await readFile(args.path, 'utf8'), loader: 'text' }));
+  },
+};
+
 const entry = test ? join(root, 'cloudflare/test/backend-test-entry.mjs') : join(root, 'cloudflare/backend-worker.mjs');
 const outfile = join(outDir, test ? 'backend-test.mjs' : 'backend.mjs');
 await esbuild.build({
@@ -41,7 +49,7 @@ await esbuild.build({
   conditions: ['workerd', 'worker', 'import'],
   external: ['node:*', 'cloudflare:*'],
   loader: { '.json': 'json' },
-  plugins: [stubBackups],
+  plugins: [stubBackups, rawFiles],
   legalComments: 'none',
   logLevel: 'warning',
 });

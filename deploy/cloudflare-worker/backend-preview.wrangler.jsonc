@@ -13,11 +13,14 @@
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "AsryoStore" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AsryoStore"] }],
   "vars": {
-    "NODE_ENV": "production",
+    "NODE_ENV": "preview",
     "APP_ORIGIN": "https://asryo-cf-preview.aryanjaiswal7379.workers.dev",
     "STORE_READY": "false",
     "PAYMENTS_MODE": "disabled",
     "HIDE_PUBLIC_PRODUCTS": "true",
-    "COD_APPROVED": "false"
+    "COD_APPROVED": "false",
+    "SHIPROCKET_MODE": "simulated",
+    "PICKUP_PINCODE": "302001",
+    "AUTOMATION_ENABLED": "true"
   }
 }

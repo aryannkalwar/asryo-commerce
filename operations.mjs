@@ -15,14 +15,17 @@ export function staffCan(role,method,path){
  if(path.startsWith('/api/admin/operations/staff'))return false;
  if(path.endsWith('/refund')||path.endsWith('/reconcile'))return false;
  if(role==='manager'){
+  if(path.startsWith('/api/admin/export/'))return false; // Bulk customer and order data stays with the owner.
   if(path.startsWith('/api/admin/operations/expenses')||path.startsWith('/api/admin/operations/costs'))return read;
   return path.startsWith('/api/admin/')&&!path.startsWith('/api/admin/fashion-login');
  }
- if(role==='finance')return read&&(/^\/api\/admin\/(commerce(?:\/orders)?|orders|products|finance\/products|operations(?:\/reports(?:\.csv)?)?)$/.test(path))
+ if(role==='finance')return read&&(/^\/api\/admin\/(dashboard|payments|logistics|export\/finance\.csv|automation\/reports\/.+|commerce(?:\/orders)?|orders|products|finance\/products|operations(?:\/reports(?:\.csv)?)?)$/.test(path))
   ||method==='POST'&&/^\/api\/admin\/operations\/expenses(?:\/[^/]+\/void)?$/.test(path)
+  ||method==='POST'&&(path==='/api/admin/payments/sync'||/^\/api\/admin\/logistics\/shipments\/[^/]+\/bill$/.test(path))
   ||method==='PUT'&&path==='/api/admin/operations/costs';
  if(role==='designer')return path==='/api/admin/designs'||path.startsWith('/api/admin/designs/')&&!/\/(approve|draft-sku)$/.test(path);
- if(role==='operator')return read&&['/api/admin/products','/api/admin/inventory','/api/admin/orders','/api/admin/commerce/orders'].includes(path)
+ if(role==='operator')return read&&['/api/admin/products','/api/admin/inventory','/api/admin/orders','/api/admin/commerce/orders','/api/admin/logistics'].includes(path)
+  ||method==='POST'&&/^\/api\/admin\/logistics\/(quote|sync|shipments|returns\/[^/]+)$/.test(path)
   ||method==='PATCH'&&/^\/api\/admin\/orders\/[^/]+$/.test(path);
  if(role==='viewer')return read&&['/api/admin/products','/api/admin/inventory'].includes(path);
  return false;
@@ -70,7 +73,7 @@ export function initOperations(db){
  );`);
 }
 
-function record(db,actor,action,type,id,details={}){
+export function recordAudit(db,actor,action,type,id,details={}){
  db.prepare('INSERT INTO ops_audit VALUES(?,?,?,?,?,?,?)').run(randomUUID(),actor.email||actor.role,action,type,id,JSON.stringify(details),at());
 }
 const owner=actor=>{if(actor.role!=='owner')fail(403,'Only the ASRYO owner can approve this action.');};
@@ -81,14 +84,14 @@ export function supplierSave(db,input,actor){
  if(name.length<2||(email&&!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)))fail(400,'Enter a supplier name and a valid email if provided.');
  return tx(db,()=>{const previous=db.prepare('SELECT * FROM ops_suppliers WHERE id=?').get(id);checkRevision(previous,input);
   db.prepare(`INSERT INTO ops_suppliers VALUES(?,?,?,?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,email=excluded.email,phone=excluded.phone,address=excluded.address,notes=excluded.notes,active=excluded.active,revision=ops_suppliers.revision+1,updated_at=excluded.updated_at`).run(id,name,email,str(input.phone,30),str(input.address,1000),str(input.notes,2500),input.active===false?0:1,at(),at());
-  record(db,actor,previous?'updated':'created','supplier',id);return {id};});
+  recordAudit(db,actor,previous?'updated':'created','supplier',id);return {id};});
 }
 export function purchaseCreate(db,input,actor){
  const supplier=db.prepare('SELECT id,name,email,phone,address FROM ops_suppliers WHERE id=? AND active=1').get(str(input.supplierId,100));
  if(!supplier||!Array.isArray(input.items)||!input.items.length||input.items.length>100)fail(400,'Select an active supplier and valid line items.');
  const items=input.items.map(x=>{if(!x||str(x.description).length<2||!integer(x.quantity,1,100000)||!integer(x.unitCostPaise,1))fail(400,'Enter each item description, quantity and supplier quote in paise.');return {description:str(x.description,500),quantity:x.quantity,unitCostPaise:x.unitCostPaise};});
  const totalPaise=items.reduce((n,x)=>n+x.quantity*x.unitCostPaise,0);if(!integer(totalPaise,1))fail(400,'Purchase total is too large.');
- const id=randomUUID();return tx(db,()=>{db.prepare("INSERT INTO ops_purchase_orders VALUES(?,?,?,'draft','',1,?,?,?)").run(id,supplier.id,JSON.stringify({supplier,items,note:str(input.note,2500),currency:'INR'}),totalPaise,at(),at());record(db,actor,'created','purchase_order',id,{status:'draft'});return {id};});
+ const id=randomUUID();return tx(db,()=>{db.prepare("INSERT INTO ops_purchase_orders VALUES(?,?,?,'draft','',1,?,?,?)").run(id,supplier.id,JSON.stringify({supplier,items,note:str(input.note,2500),currency:'INR'}),totalPaise,at(),at());recordAudit(db,actor,'created','purchase_order',id,{status:'draft'});return {id};});
 }
 export function purchaseTransition(db,id,input,actor){
  return tx(db,()=>{const previous=db.prepare('SELECT * FROM ops_purchase_orders WHERE id=?').get(id);if(!previous)fail(404,'Purchase order not found.');checkRevision(previous,input);
@@ -98,23 +101,23 @@ export function purchaseTransition(db,id,input,actor){
   const reference=str(input.reference,250);
   if(['ordered','received'].includes(input.status)&&(reference.length<3||input.confirmActual!==true))fail(400,'Record an actual supplier order or goods-receipt reference. No supplier order is sent by this app.');
   db.prepare('UPDATE ops_purchase_orders SET status=?,reference=?,revision=revision+1,updated_at=? WHERE id=?').run(input.status,reference,at(),id);
-  record(db,actor,'status_changed','purchase_order',id,{from:previous.status,to:input.status,reference});return {ok:true};});
+  recordAudit(db,actor,'status_changed','purchase_order',id,{from:previous.status,to:input.status,reference});return {ok:true};});
 }
 export function expenseCreate(db,input,actor){
  if(!['owner','finance'].includes(actor.role))fail(403,'Finance permission is required.');
  if(input.confirmActual!==true||!dateOK(input.date)||!['operating','shipping','marketing','rent','salary','utilities','inventory_purchase','other'].includes(input.category)||!integer(input.amountPaise,1)||!integer(input.includedGstPaise,0,input.amountPaise)||str(input.reference).length<3||str(input.description).length<3)fail(400,'Enter an actual dated expense, invoice/reference, amount and included GST.');
  const id=input.requestId||randomUUID();if(!/^[a-f0-9-]{36}$/.test(id))fail(400,'Use a valid expense request reference.');
  return tx(db,()=>{const previous=db.prepare('SELECT * FROM ops_expenses WHERE id=?').get(id);if(previous){if(previous.date!==input.date||previous.category!==input.category||previous.amount_paise!==input.amountPaise||previous.included_gst_paise!==input.includedGstPaise||previous.description!==str(input.description,1000)||previous.reference!==str(input.reference,250))fail(409,'This expense request reference belongs to different details.');return {id,replayed:true};}
-  db.prepare('INSERT INTO ops_expenses VALUES(?,?,?,?,?,?,?,NULL,1,?)').run(id,input.date,input.category,input.amountPaise,input.includedGstPaise,str(input.description,1000),str(input.reference,250),at());record(db,actor,'created','expense',id);return {id,replayed:false};});
+  db.prepare('INSERT INTO ops_expenses VALUES(?,?,?,?,?,?,?,NULL,1,?)').run(id,input.date,input.category,input.amountPaise,input.includedGstPaise,str(input.description,1000),str(input.reference,250),at());recordAudit(db,actor,'created','expense',id);return {id,replayed:false};});
 }
 export function expenseVoid(db,id,input,actor){
  if(!['owner','finance'].includes(actor.role))fail(403,'Finance permission is required.');
- return tx(db,()=>{const row=db.prepare('SELECT * FROM ops_expenses WHERE id=?').get(id);if(!row)fail(404,'Expense not found.');checkRevision(row,input);if(row.voided_at||str(input.reason).length<5)fail(400,'An unvoided expense and correction reason are required.');db.prepare('UPDATE ops_expenses SET voided_at=?,revision=revision+1 WHERE id=?').run(at(),id);record(db,actor,'voided','expense',id,{reason:str(input.reason)});return {ok:true};});
+ return tx(db,()=>{const row=db.prepare('SELECT * FROM ops_expenses WHERE id=?').get(id);if(!row)fail(404,'Expense not found.');checkRevision(row,input);if(row.voided_at||str(input.reason).length<5)fail(400,'An unvoided expense and correction reason are required.');db.prepare('UPDATE ops_expenses SET voided_at=?,revision=revision+1 WHERE id=?').run(at(),id);recordAudit(db,actor,'voided','expense',id,{reason:str(input.reason)});return {ok:true};});
 }
 export function costSave(db,input,actor){
  if(!['owner','finance'].includes(actor.role))fail(403,'Finance permission is required.');
  if(!db.prepare('SELECT 1 FROM products WHERE id=?').get(str(input.productId,100))||!integer(input.unitCostPaise,0)||input.confirmActual!==true||str(input.reference).length<3)fail(400,'Confirm an actual landed unit cost and its invoice/reference.');
- return tx(db,()=>{const previous=db.prepare('SELECT * FROM ops_unit_costs WHERE product_id=?').get(input.productId);checkRevision(previous,input);db.prepare(`INSERT INTO ops_unit_costs VALUES(?,?,?,1,?) ON CONFLICT(product_id) DO UPDATE SET unit_cost_paise=excluded.unit_cost_paise,reference=excluded.reference,revision=ops_unit_costs.revision+1,updated_at=excluded.updated_at`).run(input.productId,input.unitCostPaise,str(input.reference),at());record(db,actor,'cost_saved','product',input.productId,{unitCostPaise:input.unitCostPaise,reference:str(input.reference)});return {ok:true};});
+ return tx(db,()=>{const previous=db.prepare('SELECT * FROM ops_unit_costs WHERE product_id=?').get(input.productId);checkRevision(previous,input);db.prepare(`INSERT INTO ops_unit_costs VALUES(?,?,?,1,?) ON CONFLICT(product_id) DO UPDATE SET unit_cost_paise=excluded.unit_cost_paise,reference=excluded.reference,revision=ops_unit_costs.revision+1,updated_at=excluded.updated_at`).run(input.productId,input.unitCostPaise,str(input.reference),at());recordAudit(db,actor,'cost_saved','product',input.productId,{unitCostPaise:input.unitCostPaise,reference:str(input.reference)});return {ok:true};});
 }
 export function confirmedUnitCost(db,id){
  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_unit_costs'").get())return null;
@@ -126,7 +129,7 @@ export function couponSave(db,input,actor){
  if(!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code)||!['percent','fixed'].includes(input.kind)||!integer(input.value,1,input.kind==='percent'?10000:100000000)||!integer(input.minSubtotalPaise)||!integer(input.maxDiscountPaise,1)||!integer(input.maxUses,1,1000000)||!dateOK(input.startsAt)||!dateOK(input.endsAt)||input.endsAt<input.startsAt)fail(400,'Enter a valid code, discount, budget/use limits and date range. Percentage values use basis points (10% = 1000).');
  if(input.active===true)owner(actor);
  return tx(db,()=>{const previous=db.prepare('SELECT * FROM ops_coupons WHERE code=?').get(code);checkRevision(previous,input);if(previous?.active&&actor.role!=='owner')fail(403,'Only the owner can change an active promotion.');
-  db.prepare(`INSERT INTO ops_coupons VALUES(?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(code) DO UPDATE SET kind=excluded.kind,value=excluded.value,min_subtotal_paise=excluded.min_subtotal_paise,max_discount_paise=excluded.max_discount_paise,max_uses=excluded.max_uses,starts_at=excluded.starts_at,ends_at=excluded.ends_at,active=excluded.active,revision=ops_coupons.revision+1,updated_at=excluded.updated_at`).run(code,input.kind,input.value,input.minSubtotalPaise,input.maxDiscountPaise,input.maxUses,input.startsAt,input.endsAt,input.active===true?1:0,at());record(db,actor,'saved','coupon',code,{active:input.active===true});return {ok:true};});
+  db.prepare(`INSERT INTO ops_coupons VALUES(?,?,?,?,?,?,?,?,?,1,?) ON CONFLICT(code) DO UPDATE SET kind=excluded.kind,value=excluded.value,min_subtotal_paise=excluded.min_subtotal_paise,max_discount_paise=excluded.max_discount_paise,max_uses=excluded.max_uses,starts_at=excluded.starts_at,ends_at=excluded.ends_at,active=excluded.active,revision=ops_coupons.revision+1,updated_at=excluded.updated_at`).run(code,input.kind,input.value,input.minSubtotalPaise,input.maxDiscountPaise,input.maxUses,input.startsAt,input.endsAt,input.active===true?1:0,at());recordAudit(db,actor,'saved','coupon',code,{active:input.active===true});return {ok:true};});
 }
 export function couponDiscount(db,code,subtotal,date=new Date()){
  if(!code)return {couponCode:null,discountPaise:0};
@@ -150,7 +153,7 @@ export async function staffSave(db,input,actor,passwordHash){
   if(db.prepare('SELECT id FROM ops_staff WHERE email=? AND id<>?').get(email,id))fail(409,'That staff email is already registered.');
   db.prepare(`INSERT INTO ops_staff VALUES(?,?,?,?,?,?,1,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email,name=excluded.name,password_hash=excluded.password_hash,role=excluded.role,enabled=excluded.enabled,revision=ops_staff.revision+1,updated_at=excluded.updated_at`).run(id,email,name,encoded,input.role,input.enabled===false?0:1,at(),at());
   db.prepare('DELETE FROM ops_staff_sessions WHERE staff_id=?').run(id);
-  record(db,actor,previous?'updated':'created','staff',id,{email,role:input.role,enabled:input.enabled!==false});return {id};});
+  recordAudit(db,actor,previous?'updated':'created','staff',id,{email,role:input.role,enabled:input.enabled!==false});return {id};});
 }
 
 export function managementReport(db,from='0000-01-01',to='9999-12-31'){

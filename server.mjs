@@ -3,17 +3,20 @@ import { handleCofounder } from './cofounder.mjs';
 import {initInventory,skuMetadata,hasSkus,recordStockMovement,handleInventory} from './inventory.mjs';
 import { handleFinance } from './commerce-finance.mjs';
 import { handleStudio, renderImportedProduct } from './fashion-studio.mjs';
-import { evaluateCofounderAutomations } from './cofounder-automation.mjs';
 import { verifyFashionOwnerCookie } from './fashion-owner-sso.mjs';
 import { createReadStream, statSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, randomUUID, scrypt as scryptCallback, createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import {initLogistics,serviceability,trackingWebhook,logisticsReadiness} from './logistics.mjs';
+import {initPayments} from './payments.mjs';
+import {initAutomation,runDueJobs,wakeOrders} from './automation.mjs';
+import {initManagement,handleManagement,createEnquiry,publicCollections,isArchived} from './management.mjs';
 import catalog from './data/catalog.json' with { type: 'json' };
 import { initCommerce, storeReadiness, publicCatalogue, listingFor, saveListing, quote, createCheckout,
   gatewayReadiness, verifyCheckoutPayment, processWebhook, updateOrder, orderDetail, refundOrder,
-  deliverNotifications, reconcilePayment, expirePendingOrders } from './commerce.mjs';
+  deliverNotifications, reconcilePayment } from './commerce.mjs';
 import {initOperations,staffCan,handleOperations} from './operations.mjs';
 import {runTransaction} from './db-transaction.mjs';
 
@@ -94,6 +97,13 @@ if (!db.prepare('PRAGMA table_info(orders)').all().some(column => column.name ==
 initInventory(db);
 initCommerce(db);
 initOperations(db);
+initLogistics(db);
+initPayments(db);
+initAutomation(db);
+initManagement(db);
+db.exec(`CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY,customer_id TEXT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,expires_at INTEGER NOT NULL,created_at TEXT NOT NULL
+)`);
 seedCatalog();
 }
 
@@ -300,6 +310,8 @@ export async function handle(req, res) {
       const result = processWebhook(db, await body(req,256*1024), req.headers['x-razorpay-signature'], req.headers['x-razorpay-event-id']);
       return json(res,200,result);
     }
+    // Courier updates authenticate with their own token. The URL avoids names the courier service rejects.
+    if (req.method === 'POST' && path === '/api/courier/updates') return json(res,200,trackingWebhook(db,await jsonBody(req,64*1024),req.headers['x-api-key']));
     if (path.startsWith('/api/') && req.method !== 'GET') requireSameOrigin(req);
     const limits = {
       '/api/auth/login': [8, 15*60*1000], '/api/auth/register': [5, 60*60*1000],
@@ -308,7 +320,8 @@ export async function handle(req, res) {
       '/api/checkout/orders': [10, 15*60*1000],
       '/api/checkout/quote': [60, 15*60*1000], '/api/payments/verify': [30,15*60*1000],
       '/api/storefront/orders/action': [15,15*60*1000],
-      '/api/early-access': [4, 60*60*1000],
+      '/api/early-access': [4, 60*60*1000], '/api/enquiries': [4, 60*60*1000],
+      '/api/auth/forgot': [5, 60*60*1000], '/api/auth/reset': [10, 60*60*1000],
     };
     if (req.method === 'POST' && limits[path] && !rateLimit(req, res, path, ...limits[path])) return;
     if ((path.startsWith('/api/admin/designs') || path.startsWith('/api/admin/inventory')) && !['GET','HEAD'].includes(req.method)
@@ -326,6 +339,7 @@ export async function handle(req, res) {
         supportEmail:process.env.PUBLIC_SUPPORT_EMAIL || null,supportPhone:process.env.PUBLIC_SUPPORT_PHONE || null,
         returnAddress:process.env.PUBLIC_RETURN_ADDRESS || null,accountVerification:Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM),
         shippingFeePaise:/^\d+$/.test(process.env.SHIPPING_FEE_PAISE || '')?Number(process.env.SHIPPING_FEE_PAISE):null,
+        deliveryCheck:logisticsReadiness().enabled,enquiries:String(process.env.ENQUIRIES_ENABLED).toLowerCase()==='true',
         policiesApproved:String(process.env.POLICIES_APPROVED).toLowerCase()==='true'});
     }
     if (req.method === 'POST' && path === '/api/checkout/quote') return json(res,200,quote(db,await jsonBody(req)));
@@ -490,6 +504,47 @@ export async function handle(req, res) {
       db.prepare('INSERT INTO sessions(token_hash,customer_id,expires_at,created_at) VALUES(?,?,?,?)').run(hash(token),customer.id,Date.now()+30*24*60*60*1000,now());
       cookie(res,'asryo_session',token,30*24*60*60); return json(res,200,{ id:customer.id,email:customer.email });
     }
+    // Same answer whether or not the account exists, so the form cannot be used to look up customers.
+    if (req.method === 'POST' && path === '/api/auth/forgot') {
+      const input = await jsonBody(req, 4096); const email = String(input.email || '').trim().toLowerCase();
+      if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) return json(res, 503, { error:'Password recovery email is not configured yet.' });
+      const customer = db.prepare('SELECT id FROM customers WHERE email=? AND verified_at IS NOT NULL').get(email);
+      if (customer) {
+        const token = randomBytes(32).toString('base64url');
+        db.prepare('DELETE FROM password_resets WHERE customer_id=?').run(customer.id);
+        db.prepare('INSERT INTO password_resets VALUES(?,?,?,?)').run(hash(token),customer.id,Date.now()+30*60*1000,now());
+        // The token travels in the fragment, which browsers never send to servers or in referrers.
+        const link = publicBase(`/account#reset=${token}`);
+        // Not awaited: waiting only for real accounts would reveal which emails are registered.
+        void fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:`Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type':'application/json' },
+          body: JSON.stringify({ from:process.env.MAIL_FROM, to:[email], subject:'Reset your ASRYO password', html:`<p>Choose a new password for your ASRYO account:</p><p><a href="${link}">Reset password</a></p><p>This link works once and expires in 30 minutes. If you did not ask for it, ignore this email.</p>` }),
+        }).then(r=>{if(!r.ok)console.error('reset_email_failed',{status:r.status});}).catch(()=>console.error('reset_email_failed'));
+      }
+      return json(res, 202, { message:'If that email has an ASRYO account, a reset link is on its way.' });
+    }
+    if (req.method === 'POST' && path === '/api/auth/reset') {
+      const input = await jsonBody(req, 4096); const token = String(input.token || ''), password = String(input.password || '');
+      if (password.length < 12 || password.length > 128) return json(res, 400, { error:'Use a password of 12 to 128 characters.' });
+      const encoded = await passwordHash(password);
+      const done = runTransaction(db, () => {
+        const row = db.prepare('SELECT customer_id FROM password_resets WHERE token_hash=? AND expires_at>?').get(hash(token), Date.now());
+        if (!row) return false;
+        db.prepare('UPDATE customers SET password_hash=? WHERE id=?').run(encoded, row.customer_id);
+        db.prepare('DELETE FROM password_resets WHERE customer_id=?').run(row.customer_id);
+        db.prepare('DELETE FROM sessions WHERE customer_id=?').run(row.customer_id); // Signs out every device.
+        return true;
+      });
+      return json(res, done ? 200 : 400, done ? { message:'Password changed. Sign in with your new password.' } : { error:'This reset link is invalid or has expired.' });
+    }
+    if (req.method === 'POST' && path === '/api/enquiries') return json(res, 201, createEnquiry(db, await jsonBody(req, 8192)));
+    if (req.method === 'GET' && path === '/api/collections') return json(res, 200, { collections: publicCollections(db, publicCatalogue(db)) });
+    if (req.method === 'GET' && path === '/api/delivery/check') {
+      if (!rateLimit(req, res, path, 30, 15*60*1000)) return;
+      if (!logisticsReadiness().enabled) return json(res, 503, { error:'Delivery checks open with the store.' });
+      const pincode = url.searchParams.get('pincode') || '';
+      const [prepaid, cod] = [await serviceability(db, { pincode }), await serviceability(db, { pincode, cod:true })];
+      return json(res, 200, { pincode, serviceable:prepaid.serviceable, cashOnDelivery:cod.serviceable, days:Math.min(...prepaid.couriers.map(c=>c.days||99), 99) === 99 ? null : Math.min(...prepaid.couriers.map(c=>c.days||99)) });
+    }
     if (req.method === 'GET' && path === '/api/auth/me') {
       const user = customerFrom(req); return json(res, user ? 200 : 401, user || { error:'Sign in required.' });
     }
@@ -531,6 +586,7 @@ export async function handle(req, res) {
     if(path.startsWith('/api/admin/operations')&&!['GET','HEAD'].includes(req.method)&&!rateLimit(req,res,'operations-write',120,60*1000))return;
     if(req.method==='GET'&&path==='/api/admin/me')return json(res,200,actor);
     if(path==='/api/admin/operations'||path.startsWith('/api/admin/operations/'))return await handleOperations({db,req,res,path,url,actor,json,jsonBody,passwordHash});
+    if (actor && await handleManagement({db,req,res,path,url,actor,json,jsonBody})) return;
     if (req.method === 'GET' && path === '/api/admin/commerce') {
       return json(res,200,{readiness:storeReadiness(db),backups:backupState,products:allProducts().map(p=>({...p,profile:listingFor(db,p.id)})),
         notifications:db.prepare('SELECT state,COUNT(*) AS count FROM commerce_notifications GROUP BY state').all(),
@@ -568,6 +624,7 @@ export async function handle(req, res) {
       const stock = p.stock === null || p.stock === '' ? null : Number(p.stock);
       const active=Boolean(p.active);
       if(!db.prepare('SELECT 1 FROM products WHERE id=?').get(id)) return json(res,404,{error:'Product not found.'});
+      if(active && isArchived(db,id))return json(res,409,{error:'Restore this product before publishing it.'});
       if(active && hasSkus(db,id))return json(res,400,{error:'Publish the individual size SKUs; the parent design cannot be sold separately.'});
       const currentStock=db.prepare('SELECT stock FROM products WHERE id=?').get(id).stock;
       if(skuMetadata(db,id) && stock!==currentStock)return json(res,409,{error:'Use Inventory to record stock changes with a reason; refresh this product first.'});
@@ -612,7 +669,7 @@ export async function handle(req, res) {
 
     if (req.method === 'GET') {
       const storePages=['/shop','/oversized-t-shirts','/hoodies','/tracksuits','/new-arrivals','/collections','/product','/size-guide','/cart','/checkout','/account','/my-orders','/wishlist','/contact','/shipping-policy','/returns','/privacy','/terms'];
-      const filePath = path === '/' ? '/index.html' : path === '/admin' ? '/admin.html' : path === '/business-os' ? '/business-os.html' : path === '/costing' ? '/finance.html' : path === '/design-studio' ? '/design-studio.html' : path === '/operations-admin'?'/operations-admin.html':path === '/commerce-admin' ? '/commerce-admin.html' : storePages.includes(path) ? '/store.html' : path;
+      const filePath = path === '/' ? '/index.html' : path === '/admin' ? '/admin.html' : path === '/admin-dashboard' ? '/admin-dashboard.html' : path === '/business-os' ? '/business-os.html' : path === '/costing' ? '/finance.html' : path === '/design-studio' ? '/design-studio.html' : path === '/operations-admin'?'/operations-admin.html':path === '/commerce-admin' ? '/commerce-admin.html' : storePages.includes(path) ? '/store.html' : path;
       const safe = normalize(filePath).replace(/^([/\\]*\.\.[/\\])+/, '');
       const full = resolve(join(root,'public',safe));
       const publicRoot = resolve(join(root,'public'));
@@ -667,21 +724,12 @@ if (isMain) {
   const { createServer } = await import('node:http');
   mkdirSync(dataDir, { recursive: true });
   configure({ db: new DatabaseSync(join(dataDir, 'asryo.sqlite'), { timeout: 5000 }) });
-  // Best-effort in-process daily recommendation monitor; no external actions.
-  // Unique database constraints make multiple replicas idempotent.
-  if (process.env.NODE_ENV !== 'test' && process.env.COFOUNDER_AUTO_REVIEW !== 'false') {
-    const scan=()=>{try{evaluateCofounderAutomations(db)}catch(error){
-      console.error('cofounder_monitor_failed',{type:error?.name||'Error'});
-    }};
-    setTimeout(scan,5000).unref();
-    setInterval(scan,6*60*60*1000).unref();
-  }
   const server=createServer(handle);
   server.listen(port,'0.0.0.0',()=>console.log(`ASRYO server listening on ${port}`));
   if(process.env.NODE_ENV!=='test') {
     const backups=await import('./backups.mjs');backupState=backups.backupState;backups.startBackups(dataDir);
-    let notifying=false;
-    const notify=async()=>{if(notifying)return;notifying=true;try{expirePendingOrders(db);await deliverNotifications(db);}catch{console.error('order_notification_retry_failed');}finally{notifying=false;}};
+    let working=false;
+    const notify=async()=>{if(working)return;working=true;try{wakeOrders(db);await runDueJobs(db);}catch(error){console.error('scheduled_jobs_failed',{type:error?.name||'Error'});}finally{working=false;}};
     setInterval(notify,60*1000).unref();
   }
 }

@@ -16,7 +16,8 @@ const configPath = join(root, 'deploy/cloudflare-worker/backend-preview.wrangler
 export const PREVIEW_NAME = 'asryo-cf-backend-preview';
 export const PRODUCTION_NAMES = ['asryo-public-storefront'];
 const ALLOWED_KEYS = new Set(['name', 'main', 'no_bundle', 'compatibility_date', 'compatibility_flags', 'workers_dev', 'preview_urls', 'durable_objects', 'migrations', 'vars', 'observability']);
-const REQUIRED_VARS = { STORE_READY: 'false', PAYMENTS_MODE: 'disabled', COD_APPROVED: 'false', HIDE_PUBLIC_PRODUCTS: 'true' };
+// NODE_ENV "preview" lets test payment keys and simulated shipping be used later; production refuses both.
+const REQUIRED_VARS = { NODE_ENV: 'preview', STORE_READY: 'false', PAYMENTS_MODE: 'disabled', COD_APPROVED: 'false', HIDE_PUBLIC_PRODUCTS: 'true' };
 
 export function parseJsonc(text) {
   return JSON.parse(text.split('\n').filter(line => !/^\s*\/\//.test(line)).join('\n'));
@@ -32,6 +33,8 @@ export function checkPreviewConfig(config, { bundle, manifest, branch } = {}) {
   const dos = config.durable_objects?.bindings || [];
   if (dos.length !== 1 || dos[0].name !== 'STORE' || dos[0].class_name !== 'AsryoStore' || dos[0].script_name) problems.push('the only binding allowed is its own STORE Durable Object');
   for (const [name, value] of Object.entries(REQUIRED_VARS)) if (config.vars?.[name] !== value) problems.push(`${name} must be "${value}"`);
+  if (!['disabled', 'simulated', 'readonly'].includes(config.vars?.SHIPROCKET_MODE)) problems.push('SHIPROCKET_MODE must be disabled, simulated or readonly');
+  if (/true/i.test(config.vars?.LIVE_SHIPPING_APPROVED || '') || /true/i.test(config.vars?.LIVE_PAYMENTS_APPROVED || '')) problems.push('live shipping and payments cannot be approved in the preview');
   for (const name of Object.keys(config.vars || {})) if (/RAZORPAY|SECRET|PASSWORD|TOKEN|API_KEY/i.test(name)) problems.push(`${name} must not be a plain variable (use a secret)`);
   if (!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(config.vars?.APP_ORIGIN || '')) problems.push('APP_ORIGIN must be a workers.dev preview origin');
   if (bundle && manifest) {

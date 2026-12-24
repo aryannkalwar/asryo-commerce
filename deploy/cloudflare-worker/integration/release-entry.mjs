@@ -13,9 +13,10 @@
 // step is served without that step (fail open).
 import base from './signature-gallery-entry.mjs';
 import { renderPolicy } from './policy-pages.mjs';
+import { commerce } from './commerce-gate.mjs';
 import { FRAMED_PATHS, frameHtml } from './store-frame.mjs';
 
-export const RELEASE_ID = 'cf-integration-20261224e';
+export const RELEASE_ID = 'cf-integration-20261224f';
 
 const NAMES = {
   'core-logo': 'Core Logo', motion: 'Motion', balance: 'Balance',
@@ -56,6 +57,7 @@ export function makeHandler(inner) {
   return {
     async fetch(req, env, ctx) {
       const u = new URL(req.url);
+      if (u.hostname === 'asryo.com') { const res = await commerce(req, env); if (res) return res; }
       if (u.hostname === 'asryo.com' && ['GET', 'HEAD'].includes(req.method)) {
         const page = renderPolicy(u.pathname.replace(/\/$/, '') || '/');
         if (page) return new Response(req.method === 'HEAD' ? null : page, { headers: {

@@ -9,12 +9,16 @@
 //  - every response is marked noindex and carries the build id;
 //  - /__qa/check serves the browser QA page, /__qa/links a server-side link crawl.
 import release, { RELEASE_ID } from './release-entry.mjs';
+import { commerce } from './commerce-gate.mjs';
 import { QA_PAGE } from './qa-page.mjs';
 
 const LIVE = 'https://asryo.com';
 
 async function inner(req, env, ctx) {
   const u = new URL(req.url);
+  // The preview backend knows this address as its own, so commerce requests go before the rewrite.
+  const shop = await commerce(req, env);
+  if (shop) return shop;
   const target = new URL(u.pathname + u.search, LIVE);
   // The vote form only accepts same-origin posts. Present the preview's own origin as
   // asryo.com so the write path runs end to end; it can only reach the preview D1 binding.

@@ -65,6 +65,13 @@ try {
     saveListing: (id, profile) => hook('/__test/listing', { id, profile }),
     readMail: async () => { if (!lastMail) throw Error('no mail captured'); return lastMail; },
   });
+  // Scheduled jobs: the alarm is armed, sends the queued order emails and re-arms itself.
+  const count = async state => (await hook('/__test/sql', { query: 'SELECT COUNT(*) n FROM commerce_notifications WHERE state=?', params: [state], mode: 'get' })).n;
+  const queued = await count('pending'), alarm = await hook('/__test/alarm', {});
+  if (!queued || !(alarm.before > Date.now()) || alarm.before > Date.now() + 61_000) throw Error('alarm was not armed for the new order: ' + JSON.stringify({ queued, alarm }));
+  if (!(alarm.after > Date.now()) || await count('pending') !== 0 || await count('sent') < queued) throw Error('alarm did not finish the queued work: ' + JSON.stringify(alarm));
+  const failed = await hook('/__test/sql', { query: "SELECT name,last_detail FROM automation_jobs WHERE last_status='failed'", mode: 'all' });
+  if (failed.length) throw Error('jobs failed: ' + JSON.stringify(failed));
   const unexpected = outbound.filter(host => host !== 'api.resend.com');
   if (unexpected.length) throw Error('unexpected outbound hosts: ' + [...new Set(unexpected)].join(', '));
   console.log('Cloudflare customer flow verified (Durable Object SQLite in workerd): registration → verification → login → idempotent order → account history → cancellation → admin roles → finance void → logout. Outbound: mocked mail only.');

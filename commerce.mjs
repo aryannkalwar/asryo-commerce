@@ -226,7 +226,7 @@ function checkoutResponse(db, checkout, key, env) {
     reservationExpiresAt:order.payment_method==='razorpay'?new Date(Date.parse(checkout.created_at)+30*60*1000).toISOString():null,
     keyId:order.payment_method === 'razorpay' ? env.RAZORPAY_KEY_ID : null};
 }
-async function gatewayRequest(env, path, options = {}, fetcher = fetch) {
+export async function gatewayRequest(env, path, options = {}, fetcher = fetch) {
   let response;
   try {response = await fetcher('https://api.razorpay.com/v1'+path,{
     ...options,headers:{Authorization:'Basic '+Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64'),'Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(15000),

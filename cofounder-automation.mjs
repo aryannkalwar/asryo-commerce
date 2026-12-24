@@ -1,6 +1,7 @@
 // ASRYO Cofounder: on-demand, idempotent, human-reviewed business alerts.
 // No external side effects or changes to catalog, orders or subscriptions.
 import { randomUUID } from 'node:crypto';
+import { runTransaction } from './db-transaction.mjs';
 
 function init(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS cofounder_automation_events(
@@ -78,16 +79,12 @@ export function evaluateCofounderAutomations(db, moment = new Date()) {
     VALUES(?,?,?,?,?,?,'pending',?,?)`
   );
   let added=0;
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  runTransaction(db,()=>{
     for(const rule of suggestions) {
       const record=insert.run(randomUUID(),rule.key,businessDay,rule.title,rule.detail,rule.priority,time,time);
       added+=record.changes;
     }
-    db.exec('COMMIT');
-  } catch(err) {
-    db.exec('ROLLBACK');throw err;
-  }
+  });
   return {businessDay,evaluated:suggestions.length,newRecommendations:added,events:readEvents(db)};
 }
 

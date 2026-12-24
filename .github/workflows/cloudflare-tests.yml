@@ -1,0 +1,43 @@
+name: Cloudflare build and tests
+# Tests only. This workflow has no Cloudflare access and cannot deploy anything.
+on:
+  push:
+    branches: [cloudflare-integration]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    # Actions are free in the public repository; the private copy must not use paid minutes.
+    if: github.repository == 'aryannkalwar/asryo-commerce'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.24.0"
+      - name: Install pinned tools
+        run: |
+          npm ci --ignore-scripts --no-fund
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools" && npm init -y >/dev/null
+          npm i --no-fund --no-audit miniflare@4.20260730.0 esbuild@0.25.12 playwright-core@1.56
+          echo "MINIFLARE_DIR=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
+          echo "ESBUILD_DIR=$RUNNER_TEMP/tools" >> "$GITHUB_ENV"
+      - name: Known vulnerabilities in runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Node tests
+        run: npm run check
+      - name: Cloudflare runtime tests and browser journey
+        run: npm run test:cloudflare
+      - name: The committed backend is exactly what the source builds
+        run: |
+          node scripts/build-backend-worker.mjs
+          git diff --exit-code -- deploy/cloudflare-worker/build/backend/backend.mjs deploy/cloudflare-worker/build/backend/backend.mjs.json
+          node scripts/deploy-backend-preview.mjs --check

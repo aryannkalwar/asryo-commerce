@@ -27,3 +27,8 @@ test('a non-preview origin and other branches are refused', () => {
   assert.match(checkPreviewConfig(config, { branch: 'main' }).join(), /branch canonical/);
 });
 test('an untested bundle is refused', () => assert.match(checkPreviewConfig(config, { bundle: 'changed', manifest: { sha256: '0' } }).join(), /does not match/));
+test('live shipping and a production environment are refused', () => {
+  assert.match(variant(c => { c.vars.SHIPROCKET_MODE = 'live'; }).join(), /SHIPROCKET_MODE/);
+  assert.match(variant(c => { c.vars.LIVE_SHIPPING_APPROVED = 'true'; }).join(), /live shipping/);
+  assert.match(variant(c => { c.vars.NODE_ENV = 'production'; }).join(), /NODE_ENV/);
+});

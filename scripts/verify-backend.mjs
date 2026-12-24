@@ -3,7 +3,8 @@
 //   node scripts/verify-backend.mjs https://asryo-cf-backend-preview.<subdomain>.workers.dev
 // The same checks run in the browser QA page and against a local Miniflare instance.
 export const ADMIN_GETS = ['/api/admin/me', '/api/admin/products', '/api/admin/orders', '/api/admin/inventory', '/api/admin/commerce',
-  '/api/admin/commerce/orders', '/api/admin/operations', '/api/admin/early-access', '/api/admin/designs'];
+  '/api/admin/commerce/orders', '/api/admin/operations', '/api/admin/early-access', '/api/admin/designs',
+  '/api/admin/dashboard', '/api/admin/customers', '/api/admin/enquiries', '/api/admin/payments', '/api/admin/logistics', '/api/admin/automation', '/api/admin/audit', '/api/admin/catalogue', '/api/admin/export/customers.csv'];
 
 export async function verifyBackend(base, { origin = base, fetchImpl = fetch } = {}) {
   const results = [];
@@ -47,6 +48,12 @@ export async function verifyBackend(base, { origin = base, fetchImpl = fetch } =
   });
   await check('unsigned payment webhook is refused', async () => {
     const r = await post('/api/payments/webhook', { event: 'payment.captured' }); expect(r.status >= 400, `status ${r.status}`); return r.status;
+  });
+  await check('unsigned courier update is refused', async () => {
+    const r = await post('/api/courier/updates', { awb: 'x', current_status: 'Delivered' }); expect([401, 503].includes(r.status), `status ${r.status}`); return r.status;
+  });
+  await check('admin pages load without data and are not indexed', async () => {
+    const r = await get('/admin-dashboard'); expect(r.status === 200, `status ${r.status}`); noindex(r); return 200;
   });
   await check('tracking an unknown order reveals nothing', async () => {
     const r = await get('/api/orders/track?id=00000000-0000-4000-8000-000000000000'); expect(r.status >= 400 && r.status < 500, `status ${r.status}`); return r.status;

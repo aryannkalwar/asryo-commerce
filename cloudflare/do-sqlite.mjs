@@ -63,7 +63,7 @@ export class DoSqliteDatabase {
     return {
       get: (...params) => { const rows = sql.exec(text, ...bind(params)).toArray(); return rows.length ? { ...rows[0] } : undefined; },
       all: (...params) => sql.exec(text, ...bind(params)).toArray().map(row => ({ ...row })),
-      run: (...params) => { const cursor = sql.exec(text, ...bind(params)); cursor.toArray(); return { changes: cursor.rowsWritten }; },
+      run: (...params) => { sql.exec(text, ...bind(params)).toArray(); return { changes: sql.exec('SELECT changes() AS n').one().n }; /* rowsWritten also counts index rows */ },
     };
   }
   transactionSync(fn) { return this.storage.transactionSync(fn); }

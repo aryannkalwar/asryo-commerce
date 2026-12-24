@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 const sha = s => createHash('sha256').update(s).digest('hex');
 const base = process.argv[2] || 'HEAD';
 const files = { 'release-entry.mjs': 'integration', 'policy-pages.mjs': 'integration', 'store-frame.mjs': 'integration', 'store-frame-css.mjs': 'integration',
-  'site-frame.mjs': 'integration', 'preview-entry.mjs': 'preview' };
+  'site-frame.mjs': 'integration', 'commerce-gate.mjs': 'integration', 'preview-entry.mjs': 'preview' };
 const changed = {}, added = {}, expected = {};
 for (const [name, folder] of Object.entries(files)) {
   const path = `deploy/cloudflare-worker/${folder}/${name}`;

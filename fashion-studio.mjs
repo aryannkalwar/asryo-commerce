@@ -1,3 +1,4 @@
+import { runTransaction } from './db-transaction.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { renderDesign } from './public/studio-render.js';
 
@@ -91,11 +92,7 @@ function history(db, p, event) {
   db.prepare('INSERT INTO studio_history(project_id,revision,event,at,snapshot_json) VALUES(?,?,?,?,?)')
     .run(p.id,p.revision,event,p.updatedAt,JSON.stringify(snapshot));
 }
-function transaction(db, work) {
-  db.exec('BEGIN IMMEDIATE');
-  try { const value = work(); db.exec('COMMIT'); return value; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
-}
+const transaction = runTransaction;
 function revise(db, id, input, change, event) {
   return transaction(db, () => {
     const p = load(db,id);

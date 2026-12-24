@@ -16,22 +16,26 @@ import {createRequire} from 'node:module';
 const root=join(dirname(fileURLToPath(import.meta.url)),'..','..');
 const require=createRequire(process.env.MINIFLARE_DIR?join(process.env.MINIFLARE_DIR,'x.js'):import.meta.url);
 const {Miniflare}=require('miniflare');
-const FILES=(process.argv[2]||'test-commerce,test-inventory,test-operations').split(',');
+const FILES=(process.argv[2]||'test-commerce,test-inventory,test-operations,test-business,test-cofounder,test-fashion-studio').split(',');
 
 const build=await mkdtemp(join(tmpdir(),'asryo-workerd-'));
 await mkdir(join(build,'scripts'));
-for(const m of ['commerce.mjs','inventory.mjs','operations.mjs','db-transaction.mjs'])await cp(join(root,m),join(build,m));
+for(const m of ['commerce.mjs','inventory.mjs','operations.mjs','db-transaction.mjs','logistics.mjs','payments.mjs','automation.mjs','management.mjs','migration.mjs','cofounder.mjs','cofounder-automation.mjs','fashion-studio.mjs'])await cp(join(root,m),join(build,m));
+await mkdir(join(build,'public'));await cp(join(root,'public','studio-render.js'),join(build,'public','studio-render.js'));
 await cp(join(root,'cloudflare','do-sqlite.mjs'),join(build,'do-sqlite.mjs'));
 await writeFile(join(build,'scripts','shim-test.mjs'),`export const tests=[];export default function test(name,a,b){tests.push({name,fn:typeof a==='function'?a:b});}export {test};`);
 await writeFile(join(build,'scripts','shim-sqlite.mjs'),`import {DoSqliteDatabase} from '../do-sqlite.mjs';
-export class DatabaseSync{constructor(){if(globalThis.__asryoUsed)throw new Error('one database per test');globalThis.__asryoUsed=true;return new DoSqliteDatabase(globalThis.__asryoStorage);}}`);
+import {listTables} from '../migration.mjs';
+// A test that opens a second database is finished with the first, so the object is emptied and reused.
+export class DatabaseSync{constructor(){const db=new DoSqliteDatabase(globalThis.__asryoStorage);
+ if(globalThis.__asryoUsed)for(const t of listTables(db).reverse())db.prepare('DROP TABLE "'+t.name+'"').run();globalThis.__asryoUsed=true;return db;}}`);
 
 let imports='',registry='';
 for(const f of FILES){
   let src=await readFile(join(root,'scripts',f+'.mjs'),'utf8');
   const before=src;
   src=src.replace(/^import (\{\s*test\s*\}|test) from 'node:test';$/m,`import test from './shim-test.mjs';`)
-         .replace(/^import \{DatabaseSync\} from 'node:sqlite';$/m,`import {DatabaseSync} from './shim-sqlite.mjs';`);
+         .replace(/^import \{ ?DatabaseSync ?\} from 'node:sqlite';$/m,`import {DatabaseSync} from './shim-sqlite.mjs';`);
   if(src===before||src.includes("'node:sqlite'")||src.includes("'node:test'"))throw new Error('Could not swap imports in '+f);
   await writeFile(join(build,'scripts',f+'.mjs'),src);
   imports+=`import './scripts/${f}.mjs';\n`;
@@ -48,7 +52,7 @@ export default{async fetch(req,env){const u=new URL(req.url);
  const i=u.searchParams.get('i');return env.DB.get(env.DB.idFromName('test-'+i+'-'+crypto.randomUUID())).fetch('http://do/?i='+i);}};
 `);
 
-const mf=new Miniflare({modules:true,modulesRoot:build,scriptPath:join(build,'worker.mjs'),modulesRules:[{type:'ESModule',include:['**/*.mjs']}],
+const mf=new Miniflare({modules:true,modulesRoot:build,scriptPath:join(build,'worker.mjs'),modulesRules:[{type:'ESModule',include:['**/*.mjs','**/*.js']}],
   compatibilityDate:'2025-01-01',compatibilityFlags:['nodejs_compat'],durableObjects:{DB:{className:'TestDB',useSQLite:true}}});
 const {count}=await (await mf.dispatchFetch('http://t/count')).json();
 let pass=0,fail=0;
