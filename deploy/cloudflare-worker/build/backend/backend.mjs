@@ -3782,6 +3782,7 @@ async function handle(req, res) {
       const email = String(input.email || "").trim().toLowerCase();
       const adminEmail = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
       const saved = process.env.ADMIN_PASSWORD || "";
+      if (adminEmail && email === adminEmail && saved && saved.length < 24) return json(res, 401, { error: "The saved ADMIN_PASSWORD is shorter than 24 characters, so it is not accepted. Save a longer one in Cloudflare and try again." });
       const ownerLogin = adminEmail && email === adminEmail && saved.length >= 24 && secureEqText(String(input.password || ""), saved);
       const staff = ownerLogin ? null : db.prepare("SELECT * FROM ops_staff WHERE email=? AND enabled=1").get(email);
       if (!ownerLogin && (!staff || !await passwordMatches(String(input.password || ""), staff.password_hash))) return json(res, 401, { error: "Admin credentials are incorrect or not configured." });

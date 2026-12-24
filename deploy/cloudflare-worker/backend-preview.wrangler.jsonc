@@ -20,6 +20,8 @@
     "HIDE_PUBLIC_PRODUCTS": "true",
     "COD_APPROVED": "false",
     "SHIPROCKET_MODE": "simulated",
+    // Resend's test sender: delivers only to the Resend account owner's own address. No DNS change.
+    "MAIL_FROM": "ASRYO <onboarding@resend.dev>",
     "PICKUP_PINCODE": "302001",
     "AUTOMATION_ENABLED": "true"
   }

@@ -53,7 +53,10 @@ Tell me whether you already have a Shiprocket account. Its API works with your a
 
 **F. Connect GitHub: done 24 Dec.** Connected as `asryo-private`, branch `canonical`, deploy command `node scripts/deploy-backend-preview.mjs`.
 
-**G. Preview admin password** (about 3 minutes)
-1. Cloudflare dashboard -> Workers & Pages -> `asryo-private` -> Settings -> Variables and Secrets -> Add.
-2. Type **Secret**, name `ADMIN_EMAIL`, value: your email. Add another **Secret**, name `ADMIN_PASSWORD`, value: a new password of 24 or more characters from your password manager. Never send it in chat. Deploy.
-3. Open https://asryo-cf-preview.aryanjaiswal7379.workers.dev/admin-dashboard and sign in.
+**G. Preview admin password: done 24 Dec** (secrets `ADMIN_EMAIL`, `ADMIN_PASSWORD`; 24+ characters).
+
+**H. Preview email** (about 5 minutes, free plan)
+1. Create an account at resend.com with an address whose inbox you can open. Don't add a domain or a card.
+2. API Keys -> Create API Key -> permission **Sending access** -> copy it once. Never send it in chat.
+3. Cloudflare -> `asryo-private` -> Settings -> Variables and Secrets -> Add: key `RESEND_API_KEY`, **Secret**, then deploy.
+Until a domain is verified (DNS, needs approval) mail reaches only that one address.
