@@ -1,5 +1,5 @@
 const cookieName = '__Host-asryo-design-vote';
-const ids = new Set(['speed-division','dream-future','shadowbound']);
+const ids = new Set(['speed-division','dream-future','shadowbound','beyond-ordinary']);
 const security = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
 const json=(data,status=200,extra={})=>Response.json(data,{status,headers:{...security,'X-Robots-Tag':'noindex, nofollow',...extra}});
 function visitor(req){const match=(req.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-asryo-design-vote=([0-9a-f-]{36})(?:;|$)/);return match&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(match[1])?match[1]:null;}
