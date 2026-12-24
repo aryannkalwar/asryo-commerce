@@ -13,6 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { DoSqliteDatabase } from './do-sqlite.mjs';
 import { configure, handle } from '../server.mjs';
 import { runDueJobs, wakeOrders } from '../automation.mjs';
+import { renderStorePage } from '../store-page.mjs';
 import { PAGES } from './admin-assets.mjs';
 import { STORE_OBJECT_NAME, toNodeRequest, NodeResponse } from './node-adapter.mjs';
 
@@ -24,6 +25,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...NOINDEX } });
+    if (url.pathname === '/store.html' && url.searchParams.has('path') && request.method === 'GET') return storePage(url, env);
     if (Object.hasOwn(PAGES, url.pathname) && ['GET', 'HEAD'].includes(request.method)) return staticPage(PAGES[url.pathname], request);
     if (!API.test(url.pathname)) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...NOINDEX } });
     const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
@@ -72,6 +74,19 @@ export class AsryoStore extends DurableObject {
     }
     return res.toResponse(request.method);
   }
+}
+
+// The store page with the title, search and share details of the page the storefront is showing.
+// Only product pages need the database.
+async function storePage(url, env) {
+  const path = url.searchParams.get('path'), [type, template] = PAGES['/store.html'];
+  let product = null;
+  if (path === '/product') {
+    const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
+    const response = await stub.fetch(new Request(new URL('/api/products', url)));
+    if (response.ok) product = (await response.json()).products.find(p => p.id === url.searchParams.get('id')) || null;
+  }
+  return staticPage([type, renderStorePage(template, path, product)], { method: 'GET' });
 }
 
 // Private pages and the store script, served from the same bundle as the API they call.

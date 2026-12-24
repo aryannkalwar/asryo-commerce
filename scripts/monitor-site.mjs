@@ -15,7 +15,7 @@ export async function checkSite(base, { fetchImpl = fetch, certificateDays = cer
     if (path === '/' && status === 200 && /(rzp_(live|test)_|sk_live)/.test(body)) problems.push('The homepage contains something that looks like a key');
   }
   try { const days = await certificateDays(new URL(base).hostname); rows.push({ certificateDays: days }); if (days < 14) problems.push(`The security certificate ends in ${days} days`); } catch (error) { problems.push('Certificate check failed: ' + error.message); }
-  if (backend) try { const r = await fetchImpl(backend + '/healthz', { signal: AbortSignal.timeout(15000) }); if (r.status !== 200) problems.push(`Backend health answered ${r.status}`); } catch (error) { problems.push('Backend did not answer: ' + error.message); }
+  if (backend) try { const r = await fetchImpl(backend + '/healthz', { signal: AbortSignal.timeout(15000) }); if (r.status !== 200) problems.push(`Backend health answered ${r.status}`); else { const jobs = (await r.json().catch(() => ({}))).jobs; rows.push({ jobs }); if (['late', 'failing'].includes(jobs?.state)) problems.push(`Scheduled jobs are ${jobs.state}; last run ${jobs.lastRunAt}`); } } catch (error) { problems.push('Backend did not answer: ' + error.message); }
   return { base, checkedAt: new Date().toISOString(), ok: !problems.length, problems, rows };
 }
 function certDays(host) { return new Promise((resolve, reject) => { const s = connect({ host, port: 443, servername: host, timeout: 10000 }, () => { const end = Date.parse(s.getPeerCertificate().valid_to); s.end(); resolve(Math.floor((end - Date.now()) / 86400000)); }); s.on('error', reject); s.on('timeout', () => { s.destroy(); reject(Error('timeout')); }); }); }

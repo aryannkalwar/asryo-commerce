@@ -2599,6 +2599,11 @@ async function runDueJobs(db2, { env = process.env, fetcher = fetch, now: now3 =
 function nextRun(db2) {
   return db2.prepare("SELECT MIN(next_run_at) t FROM automation_jobs WHERE enabled=1").get().t;
 }
+function jobsHealth(db2, { env = process.env, now: now3 = Date.now() } = {}) {
+  if (String(env.AUTOMATION_ENABLED ?? "true").toLowerCase() === "false") return { state: "off", lastRunAt: null };
+  const r = db2.prepare("SELECT MIN(next_run_at) due,MAX(last_run_at) last,MAX(failures) failures FROM automation_jobs WHERE enabled=1").get();
+  return { state: !r.last ? "waiting" : r.due < now3 - 30 * MIN ? "late" : r.failures >= 3 ? "failing" : "ok", lastRunAt: r.last || null };
+}
 function wakeOrders(db2) {
   if (!pendingWork(db2)) return false;
   const soon = Date.now() + MIN;
@@ -2623,6 +2628,30 @@ function automationOverview(db2) {
     alerts: db2.prepare("SELECT key,severity,title,detail,state,occurrences,first_at AS firstAt,last_at AS lastAt,handled_by AS handledBy FROM admin_alerts ORDER BY CASE state WHEN 'open' THEN 0 WHEN 'acknowledged' THEN 1 ELSE 2 END,CASE severity WHEN 'high' THEN 0 ELSE 1 END,last_at DESC LIMIT 100").all(),
     reports: db2.prepare("SELECT kind,period,created_at AS createdAt FROM business_reports ORDER BY created_at DESC,period DESC LIMIT 60").all()
   };
+}
+
+// store-page.mjs
+var SITE = "https://asryo.com";
+var SHARE_IMAGE = "/assets/signature-gallery-v1/core-logo.webp";
+var TITLES = { "/shop": "The collection", "/oversized-t-shirts": "Oversized T-shirts", "/hoodies": "Hoodies", "/tracksuits": "Tracksuits", "/new-arrivals": "New arrivals", "/collections": "Collections", "/size-guide": "Size guide", "/cart": "Shopping bag", "/checkout": "Checkout", "/account": "Your account", "/my-orders": "Order history", "/wishlist": "Wishlist", "/contact": "Contact ASRYO", "/shipping-policy": "Shipping & delivery", "/returns": "Returns & refunds", "/privacy": "Privacy", "/terms": "Terms & conditions" };
+var PRIVATE = /* @__PURE__ */ new Set(["/cart", "/checkout", "/account", "/my-orders", "/wishlist"]);
+var escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+var absolute = (image) => new URL(image, SITE).href;
+function renderStorePage(template, path, product = null) {
+  const title = "ASRYO | " + (product?.name || TITLES[path] || "Product unavailable");
+  const canonical2 = SITE + path + (product ? "?id=" + encodeURIComponent(product.id) : "");
+  const hidden = PRIVATE.has(path) || path === "/product" && !product;
+  const image = absolute(product?.profile.images?.[0] || SHARE_IMAGE);
+  let html = template.replace("<title>ASRYO | The collection</title>", () => `<title>${escape(title)}</title>`).replace(`href="${SITE}/shop"`, () => `href="${escape(canonical2)}"`);
+  if (product?.description) html = html.replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${escape(product.description.slice(0, 300))}">`);
+  let head = `<meta property="og:title" content="${escape(title)}"><meta property="og:url" content="${escape(canonical2)}"><meta property="og:type" content="${product ? "product" : "website"}"><meta property="og:image" content="${escape(image)}"><meta name="twitter:card" content="summary_large_image">`;
+  if (hidden) head += '<meta name="robots" content="noindex,nofollow">';
+  if (product) {
+    const schema = { "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description, image: product.profile.images.map(absolute), brand: { "@type": "Brand", name: "ASRYO" }, sku: product.variant?.sku || product.id };
+    if (product.purchasable) schema.offers = { "@type": "Offer", priceCurrency: "INR", price: (product.pricePaise / 100).toFixed(2), url: canonical2, availability: product.profile.mode === "preorder" ? "https://schema.org/PreOrder" : "https://schema.org/InStock" };
+    head += '<script type="application/ld+json">' + JSON.stringify(schema).replaceAll("<", "\\u003c") + "</script>";
+  }
+  return html.replace("</head>", () => head + "</head>");
 }
 
 // data/catalog.json
@@ -3477,7 +3506,7 @@ async function handle(req, res) {
     }
     if (req.method === "HEAD") req.method = "GET";
     if (await proxyFashionOS(req, res, path, originOf(req))) return;
-    if (req.method === "GET" && path === "/healthz") return json(res, 200, { ok: true });
+    if (req.method === "GET" && path === "/healthz") return json(res, 200, { ok: true, jobs: jobsHealth(db) });
     if (req.method === "POST" && path === "/api/payments/webhook") {
       const result = processWebhook(db, await body(req, 256 * 1024), req.headers["x-razorpay-signature"], req.headers["x-razorpay-event-id"]);
       return json(res, 200, result);
@@ -3894,19 +3923,8 @@ async function handle(req, res) {
         res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
       }
       if (filePath === "/store.html") {
-        const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-        const titles = { "/shop": "The collection", "/oversized-t-shirts": "Oversized T-shirts", "/hoodies": "Hoodies", "/tracksuits": "Tracksuits", "/new-arrivals": "New arrivals", "/collections": "Collections", "/size-guide": "Size guide", "/cart": "Shopping bag", "/checkout": "Checkout", "/account": "Your account", "/my-orders": "Order history", "/wishlist": "Wishlist", "/contact": "Contact ASRYO", "/shipping-policy": "Shipping & delivery", "/returns": "Returns & refunds", "/privacy": "Privacy", "/terms": "Terms & conditions" };
         const product = path === "/product" ? publicCatalogue(db).find((p) => p.id === url.searchParams.get("id")) : null;
-        const pageTitle = product?.name || titles[path] || "Product unavailable";
-        const canonical2 = "https://asryo.com" + path + (product ? "?id=" + encodeURIComponent(product.id) : "");
-        const privatePage = ["/cart", "/checkout", "/account", "/my-orders", "/wishlist"].includes(path) || path === "/product" && !product;
-        let html = readFileSync(full, "utf8").replace("<title>ASRYO | The collection</title>", `<title>ASRYO | ${escape(pageTitle)}</title>`).replace('href="https://asryo.com/shop"', `href="${escape(canonical2)}"`);
-        html = html.replace("</head>", `<meta property="og:title" content="ASRYO | ${escape(pageTitle)}"><meta property="og:url" content="${escape(canonical2)}"><meta property="og:type" content="${product ? "product" : "website"}">${privatePage ? '<meta name="robots" content="noindex,nofollow">' : ""}</head>`);
-        if (product) {
-          const schema = { "@context": "https://schema.org", "@type": "Product", name: product.name, description: product.description, image: product.profile.images.map((x) => "https://asryo.com" + x), brand: { "@type": "Brand", name: "ASRYO" }, sku: product.variant?.sku || product.id };
-          if (product.purchasable) schema.offers = { "@type": "Offer", priceCurrency: "INR", price: (product.pricePaise / 100).toFixed(2), url: canonical2, availability: product.profile.mode === "preorder" ? "https://schema.org/PreOrder" : "https://schema.org/InStock" };
-          html = html.replace("</head>", '<script type="application/ld+json">' + JSON.stringify(schema).replaceAll("<", "\\u003c") + "</script></head>");
-        }
+        const html = renderStorePage(readFileSync(full, "utf8"), path, product);
         res.statusCode = 200;
         return res.end(html);
       }
@@ -4348,6 +4366,7 @@ var backend_worker_default = {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", ...NOINDEX } });
+    if (url.pathname === "/store.html" && url.searchParams.has("path") && request.method === "GET") return storePage(url, env);
     if (Object.hasOwn(PAGES, url.pathname) && ["GET", "HEAD"].includes(request.method)) return staticPage(PAGES[url.pathname], request);
     if (!API.test(url.pathname)) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...NOINDEX } });
     const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
@@ -4394,6 +4413,16 @@ var AsryoStore = class extends DurableObject {
     return res.toResponse(request.method);
   }
 };
+async function storePage(url, env) {
+  const path = url.searchParams.get("path"), [type, template] = PAGES["/store.html"];
+  let product = null;
+  if (path === "/product") {
+    const stub = env.STORE.get(env.STORE.idFromName(STORE_OBJECT_NAME));
+    const response = await stub.fetch(new Request(new URL("/api/products", url)));
+    if (response.ok) product = (await response.json()).products.find((p) => p.id === url.searchParams.get("id")) || null;
+  }
+  return staticPage([type, renderStorePage(template, path, product)], { method: "GET" });
+}
 function staticPage([type, body2], request) {
   return new Response(request.method === "HEAD" ? null : body2, { headers: {
     "Content-Type": type,

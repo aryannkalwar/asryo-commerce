@@ -181,10 +181,11 @@ test('generated store CSS has no old-frame rules and keeps product styles', asyn
 });
 
 test('with a commerce binding, API and store pages reach the backend; votes and other pages do not', async()=>{
-  const seen=[];const env={COMMERCE:{fetch:async r=>{const p=new URL(r.url);seen.push(r.method+' '+p.host+p.pathname);return p.pathname==='/store.html'?new Response(globalThis.__storeHtml,{headers:{'content-type':'text/html'}}):Response.json({ok:true},{headers:{'set-cookie':'asryo_session=x; Path=/; HttpOnly'}});}}};
+  const seen=[];const env={COMMERCE:{fetch:async r=>{const p=new URL(r.url);seen.push(r.method+' '+p.host+p.pathname+p.search);return p.pathname==='/store.html'?new Response(globalThis.__storeHtml,{headers:{'content-type':'text/html'}}):Response.json({ok:true},{headers:{'set-cookie':'asryo_session=x; Path=/; HttpOnly'}});}}};
   const api=await m.preview.default.fetch(new Request('https://p.workers.dev/api/auth/login',{method:'POST',headers:{origin:'https://p.workers.dev'},body:'{}'}),env,{});
   assert.equal((await api.json()).ok,true);assert.match(api.headers.get('set-cookie'),/^asryo_session=x/);assert.equal(seen[0],'POST p.workers.dev/api/auth/login','the backend sees the preview address');
   const cart=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),env,{})).text();assert.match(cart,/src="\/store\.js"/);assert.match(cart,/site-nav/);
+  await m.preview.default.fetch(new Request('https://p.workers.dev/product?id=x%26y&z=1'),env,{});assert.deepEqual(seen.slice(-2),['GET p.workers.dev/store.html?path=%2Fcart','GET p.workers.dev/store.html?path=%2Fproduct&id=x%26y'],'the backend knows which page to describe');
   seen.length=0;const vote=await m.preview.default.fetch(new Request('https://p.workers.dev/api/design-vote',{method:'POST',body:'{}'}),env,{});assert.equal((await vote.json()).body,'{}');await m.preview.default.fetch(new Request('https://p.workers.dev/'),env,{});assert.deepEqual(seen,[]);
   const without=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),{},{})).text();assert.match(without,/Shopping bag\./,'no binding: closed-store page as today');
   const broken=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),{COMMERCE:{fetch:async()=>new Response('x',{status:500})}},{})).text();assert.match(broken,/Shopping bag\./,'backend down: closed-store page');
@@ -198,4 +199,9 @@ test('early access: registration, cancellation and confirmation pages exist when
     for(const [,code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(code);
   }
   const server=await readFile('server.mjs','utf8');for(const p of ['/unsubscribe.html','/early-access-confirmed.html'])assert.ok(server.includes(p),'backend link changed: '+p);
+});
+
+test('store.html still has the exact places the page details go',async()=>{
+  const {renderStorePage}=await import('../store-page.mjs'),html=renderStorePage(await readFile('public/store.html','utf8'),'/cart');
+  assert.ok(html.includes('<title>ASRYO | Shopping bag</title>'));assert.ok(html.includes('rel="canonical" href="https://asryo.com/cart"'));assert.match(html,/<meta name="robots" content="noindex,nofollow"><\/head>/);
 });

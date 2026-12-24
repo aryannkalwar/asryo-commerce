@@ -17,7 +17,10 @@ export async function commerce(req, env) {
   const early = ['GET', 'HEAD'].includes(req.method) ? renderEarly(path) : null;
   if (early) return page(early, req);
   if (!STORE_PAGES.has(path) || !['GET', 'HEAD'].includes(req.method)) return null;
-  const store = await env.COMMERCE.fetch(new Request(new URL('/store.html', u.origin)));
+  const source = new URL('/store.html', u.origin);
+  source.searchParams.set('path', path);
+  if (path === '/product') source.searchParams.set('id', u.searchParams.get('id') || '');
+  const store = await env.COMMERCE.fetch(new Request(source));
   if (!store.ok) return null; // Backend trouble: fall back to the page that says the store is closed.
   let html = frameHtml(await store.text(), path);
   if (String(env.STORE_OPEN).toLowerCase() === 'true') html = html.replace(/<div class="announcement"[\s\S]*?<\/div>/, '').replace(' · Design preview · Purchases are not available.', '');

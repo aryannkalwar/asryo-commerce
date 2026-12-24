@@ -11,7 +11,8 @@ import { randomBytes, randomUUID, scrypt as scryptCallback, createHash, timingSa
 import { promisify } from 'node:util';
 import {initLogistics,serviceability,trackingWebhook,logisticsReadiness} from './logistics.mjs';
 import {initPayments} from './payments.mjs';
-import {initAutomation,runDueJobs,wakeOrders} from './automation.mjs';
+import {initAutomation,runDueJobs,wakeOrders,jobsHealth} from './automation.mjs';
+import {renderStorePage} from './store-page.mjs';
 import {initManagement,handleManagement,createEnquiry,publicCollections,isArchived} from './management.mjs';
 import catalog from './data/catalog.json' with { type: 'json' };
 import { initCommerce, storeReadiness, publicCatalogue, listingFor, saveListing, quote, createCheckout,
@@ -304,7 +305,7 @@ export async function handle(req, res) {
     // HEAD follows the same read-only handlers as GET. Node omits the body.
     if (req.method === 'HEAD') req.method = 'GET';
     if (await proxyFashionOS(req, res, path, originOf(req))) return;
-    if (req.method === 'GET' && path === '/healthz') return json(res, 200, { ok:true });
+    if (req.method === 'GET' && path === '/healthz') return json(res, 200, { ok:true, jobs:jobsHealth(db) });
     // The provider webhook authenticates the exact raw body with its HMAC, not a browser Origin header.
     if (req.method === 'POST' && path === '/api/payments/webhook') {
       const result = processWebhook(db, await body(req,256*1024), req.headers['x-razorpay-signature'], req.headers['x-razorpay-event-id']);
@@ -687,19 +688,8 @@ export async function handle(req, res) {
         res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
       }
       if(filePath==='/store.html'){
-        const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const titles={'/shop':'The collection','/oversized-t-shirts':'Oversized T-shirts','/hoodies':'Hoodies','/tracksuits':'Tracksuits','/new-arrivals':'New arrivals','/collections':'Collections','/size-guide':'Size guide','/cart':'Shopping bag','/checkout':'Checkout','/account':'Your account','/my-orders':'Order history','/wishlist':'Wishlist','/contact':'Contact ASRYO','/shipping-policy':'Shipping & delivery','/returns':'Returns & refunds','/privacy':'Privacy','/terms':'Terms & conditions'};
         const product=path==='/product'?publicCatalogue(db).find(p=>p.id===url.searchParams.get('id')):null;
-        const pageTitle=product?.name || titles[path] || 'Product unavailable';
-        const canonical='https://asryo.com'+path+(product?'?id='+encodeURIComponent(product.id):'');
-        const privatePage=['/cart','/checkout','/account','/my-orders','/wishlist'].includes(path)||(path==='/product'&&!product);
-        let html=readFileSync(full,'utf8').replace('<title>ASRYO | The collection</title>',`<title>ASRYO | ${escape(pageTitle)}</title>`).replace('href="https://asryo.com/shop"',`href="${escape(canonical)}"`);
-        html=html.replace('</head>',`<meta property="og:title" content="ASRYO | ${escape(pageTitle)}"><meta property="og:url" content="${escape(canonical)}"><meta property="og:type" content="${product?'product':'website'}">${privatePage?'<meta name="robots" content="noindex,nofollow">':''}</head>`);
-        if(product){
-          const schema={'@context':'https://schema.org','@type':'Product',name:product.name,description:product.description,image:product.profile.images.map(x=>'https://asryo.com'+x),brand:{'@type':'Brand',name:'ASRYO'},sku:product.variant?.sku||product.id};
-          if(product.purchasable)schema.offers={'@type':'Offer',priceCurrency:'INR',price:(product.pricePaise/100).toFixed(2),url:canonical,availability:product.profile.mode==='preorder'?'https://schema.org/PreOrder':'https://schema.org/InStock'};
-          html=html.replace('</head>','<script type="application/ld+json">'+JSON.stringify(schema).replaceAll('<','\\u003c')+'</script></head>');
-        }
+        const html=renderStorePage(readFileSync(full,'utf8'),path,product);
         res.statusCode=200;return res.end(html);
       }
       res.statusCode=200;

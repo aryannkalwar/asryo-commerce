@@ -9,7 +9,7 @@ import {initCommerce,saveListing,createCheckout,updateOrder} from '../commerce.m
 import {initOperations,staffCan,costSave,expenseCreate} from '../operations.mjs';
 import {initLogistics,logisticsReadiness,serviceability,createShipment,cancelShipment,resolveUncertain,applyTracking,syncShipments,trackingWebhook,billShipment,receiveReturn,mapStatus,simulator} from '../logistics.mjs';
 import {initPayments,sweepPendingPayments,syncSettlements,paymentReport} from '../payments.mjs';
-import {initAutomation,runDueJobs,runJob,JOBS,raiseAlert,reviewAlert,automationOverview,wakeOrders,nextRun} from '../automation.mjs';
+import {initAutomation,runDueJobs,jobsHealth,runJob,JOBS,raiseAlert,reviewAlert,automationOverview,wakeOrders,nextRun} from '../automation.mjs';
 import {initManagement,businessOverview,customerList,createEnquiry,createProduct,archiveProduct,saveCollection,publicCollections,exportCSV,activity} from '../management.mjs';
 
 const owner={role:'owner',email:'owner@example.test'},manager={role:'manager',email:'m@example.test'};
@@ -147,6 +147,17 @@ test('due jobs run together, a second call does nothing, idle stores wait 15 min
  const db=fixture(),now=Date.parse(new Date().toISOString().slice(0,10)+'T06:30:00Z')+864e5,off={NODE_ENV:'test'},r=await runDueJobs(db,{env:off,fetcher:()=>{throw Error('no network expected');},now});
  assert(r.ran.length>=6);assert(r.ran.every(x=>x.status==='ok'),JSON.stringify(r.ran));assert.equal((await runDueJobs(db,{env:off,now})).ran.length,0);assert.equal(r.nextRunAt,now+15*60000);
  await order(db);assert.equal(wakeOrders(db),true);assert(nextRun(db)<=Date.now()+60000);assert.equal((await runDueJobs(db,{env:{...off,AUTOMATION_ENABLED:'false'},now:now+1e9})).ran.length,0);
+});
+test('health answer says whether the scheduler is alive, and nothing else',async()=>{
+ const db=fixture(),now=Date.parse('2026-12-24T06:30:00Z'),off={NODE_ENV:'test'},h=(o={})=>jobsHealth(db,{env:off,now,...o});assert.deepEqual(h(),{state:'waiting',lastRunAt:null});
+ await runDueJobs(db,{env:off,now});assert.equal(h().state,'ok');assert.deepEqual(Object.keys(h()),['state','lastRunAt']);assert.equal(h({now:now+2*36e5}).state,'late');
+ db.prepare("UPDATE automation_jobs SET failures=3 WHERE name='orders'").run();assert.equal(h().state,'failing');assert.equal(h({env:{AUTOMATION_ENABLED:'false'}}).state,'off');
+});
+test('store page head: product details are escaped, offers need a purchasable product, private pages stay out of search',async()=>{
+ const {renderStorePage}=await import('../store-page.mjs'),t='<head><title>ASRYO | The collection</title><meta name="description" content="x"><link rel="canonical" href="https://asryo.com/shop"></head>';
+ const p={id:'a b',name:'Tee "<x>" $&',description:'</script><b>',pricePaise:149900,purchasable:false,profile:{mode:'ready',images:['/assets/a.webp']}};
+ const closed=renderStorePage(t,'/product',p);assert.match(closed,/<title>ASRYO \| Tee &quot;&lt;x&gt;&quot; \$&amp;<\/title>/);assert.match(closed,/canonical" href="https:\/\/asryo\.com\/product\?id=a%20b"/);assert.match(closed,/og:image" content="https:\/\/asryo\.com\/assets\/a\.webp"/);assert.ok(!closed.includes('"offers"'));assert.equal(closed.split('</script>').length,2,'the description cannot close the script');
+ assert.match(renderStorePage(t,'/product',{...p,purchasable:true}),/"price":"1499\.00"/);for(const path of ['/cart','/checkout','/account','/product'])assert.match(renderStorePage(t,path),/noindex,nofollow/);assert.ok(!renderStorePage(t,'/shop').includes('noindex'));
 });
 test('reports are scheduled in India time and describe the previous day',async()=>{
  const t=Date.parse('2026-12-24T02:00:00Z');assert.equal(new Date(JOBS.daily_report.every(t)).toISOString(),'2026-12-25T01:30:00.000Z');assert.equal(new Date(JOBS.weekly_report.every(t)).toISOString(),'2026-12-28T01:30:00.000Z');

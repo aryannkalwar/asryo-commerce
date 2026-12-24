@@ -130,7 +130,7 @@ try {
     fetch(`${base}/healthz`), fetch(`${base}/api/status`), fetch(`${base}/api/products`),
     fetch(`${base}/admin`), fetch(`${base}/track.html`),
   ]);
-  assert.deepEqual(await health.json(), { ok: true });
+  const healthBody = await health.json(); assert.equal(healthBody.ok, true); assert.deepEqual(Object.keys(healthBody), ["ok", "jobs"]); assert.deepEqual(Object.keys(healthBody.jobs), ["state", "lastRunAt"]);
   const readiness = await status.json();
   assert.equal(readiness.storeReady, false, 'store is closed by default');
   assert.equal(readiness.paymentMethod, 'cash_on_delivery', 'COD is the only configured payment method');

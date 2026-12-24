@@ -20,7 +20,7 @@ const FILES=(process.argv[2]||'test-commerce,test-inventory,test-operations,test
 
 const build=await mkdtemp(join(tmpdir(),'asryo-workerd-'));
 await mkdir(join(build,'scripts'));
-for(const m of ['commerce.mjs','inventory.mjs','operations.mjs','db-transaction.mjs','logistics.mjs','payments.mjs','automation.mjs','management.mjs','migration.mjs','cofounder.mjs','cofounder-automation.mjs','fashion-studio.mjs'])await cp(join(root,m),join(build,m));
+for(const m of ['commerce.mjs','inventory.mjs','operations.mjs','db-transaction.mjs','logistics.mjs','payments.mjs','automation.mjs','store-page.mjs','management.mjs','migration.mjs','cofounder.mjs','cofounder-automation.mjs','fashion-studio.mjs'])await cp(join(root,m),join(build,m));
 await mkdir(join(build,'public'));await cp(join(root,'public','studio-render.js'),join(build,'public','studio-render.js'));
 await cp(join(root,'cloudflare','do-sqlite.mjs'),join(build,'do-sqlite.mjs'));
 await writeFile(join(build,'scripts','shim-test.mjs'),`export const tests=[];export default function test(name,a,b){tests.push({name,fn:typeof a==='function'?a:b});}export {test};`);

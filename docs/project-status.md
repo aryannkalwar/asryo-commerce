@@ -3,7 +3,7 @@
 ## Restart checkpoint
 
 - Branch `cloudflare-integration` (public repository) = `canonical` (private repository). `main` is untouched.
-- Live site: Worker `asryo-public-storefront` v53 `003f4ac9`, unchanged. Preview storefront: `cf-integration-20261224g`, connected to the preview backend `asryo-private` through the service binding `COMMERCE`.
+- Live site: Worker `asryo-public-storefront` v53 `003f4ac9`, unchanged. Preview storefront: `cf-integration-20261224h`, connected to the preview backend `asryo-private` through the service binding `COMMERCE`.
 - Run all tests: `npm run check` and, with `MINIFLARE_DIR`, `ESBUILD_DIR` and `CHROME` set, `npm run test:cloudflare`. GitHub runs both on every push to `cloudflare-integration`.
 - The preview backend is live (24 Dec, Cloudflare build `12e06c40`): own database, ordering closed, payments off. Every push to private `canonical` redeploys it through the guarded command. Plan: Workers Free (owner, 24 Dec), so limits stop the service instead of billing.
 - **Next with the owner:** preview secrets (step G) so admin sign-in, verification emails and the full order journey can run on the hosted preview.

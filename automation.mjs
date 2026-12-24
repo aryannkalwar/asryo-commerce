@@ -124,6 +124,12 @@ export async function runDueJobs(db,{env=process.env,fetcher=fetch,now=Date.now(
  return {ran,nextRunAt:nextRun(db)};
 }
 export function nextRun(db){return db.prepare('SELECT MIN(next_run_at) t FROM automation_jobs WHERE enabled=1').get().t;}
+// Public health answer: whether the scheduler is alive, without names, counts or details.
+export function jobsHealth(db,{env=process.env,now=Date.now()}={}){
+ if(String(env.AUTOMATION_ENABLED??'true').toLowerCase()==='false')return {state:'off',lastRunAt:null};
+ const r=db.prepare('SELECT MIN(next_run_at) due,MAX(last_run_at) last,MAX(failures) failures FROM automation_jobs WHERE enabled=1').get();
+ return {state:!r.last?'waiting':r.due<now-30*MIN?'late':r.failures>=3?'failing':'ok',lastRunAt:r.last||null};
+}
 // New work should not wait for the idle slot.
 export function wakeOrders(db){if(!pendingWork(db))return false;const soon=Date.now()+MIN;return db.prepare("UPDATE automation_jobs SET next_run_at=? WHERE name='orders' AND next_run_at>?").run(soon,soon).changes>0;}
 

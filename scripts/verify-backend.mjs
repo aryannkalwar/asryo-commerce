@@ -17,7 +17,7 @@ export async function verifyBackend(base, { origin = base, fetchImpl = fetch } =
   const expect = (cond, message) => { if (!cond) throw Error(message); };
   const noindex = r => expect(/noindex/.test(r.headers.get('x-robots-tag') || ''), `missing noindex on ${r.url}`);
 
-  await check('health', async () => { const r = await get('/healthz'); expect(r.status === 200, `status ${r.status}`); noindex(r); return 200; });
+  await check('health', async () => { const r = await get('/healthz'); expect(r.status === 200, `status ${r.status}`); noindex(r); const jobs = (await r.json()).jobs; expect(jobs && !['late', 'failing'].includes(jobs.state), 'scheduled jobs: ' + JSON.stringify(jobs)); return 'jobs ' + jobs.state; });
   await check('robots.txt blocks crawlers', async () => { const r = await get('/robots.txt'); expect(/Disallow: \//.test(await r.text()), 'no Disallow'); return 'Disallow: /'; });
   await check('non-API paths are not served', async () => { const r = await get('/shop'); expect(r.status === 404, `status ${r.status}`); noindex(r); return 404; });
   await check('store status reports ordering closed', async () => {
