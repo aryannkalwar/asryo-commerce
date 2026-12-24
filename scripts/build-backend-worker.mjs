@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { join, resolve } from 'node:path';
+import { join, resolve, relative } from 'node:path'; // Relative names keep the bundle identical on every machine.
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const require = createRequire(join(process.env.ESBUILD_DIR || root, 'package.json'));
@@ -31,8 +31,8 @@ const stubBackups = {
 const rawFiles = {
   name: 'raw-files',
   setup(build) {
-    build.onResolve({ filter: /^raw:/ }, args => ({ path: join(args.resolveDir, args.path.slice(4)), namespace: 'raw' }));
-    build.onLoad({ filter: /.*/, namespace: 'raw' }, async args => ({ contents: await readFile(args.path, 'utf8'), loader: 'text' }));
+    build.onResolve({ filter: /^raw:/ }, args => ({ path: relative(root, join(args.resolveDir, args.path.slice(4))), namespace: 'raw' }));
+    build.onLoad({ filter: /.*/, namespace: 'raw' }, async args => ({ contents: await readFile(join(root, args.path), 'utf8'), loader: 'text' }));
   },
 };
 
@@ -42,6 +42,7 @@ await esbuild.build({
   entryPoints: [entry],
   outfile,
   bundle: true,
+  absWorkingDir: root,
   format: 'esm',
   platform: 'neutral',
   target: 'es2022',

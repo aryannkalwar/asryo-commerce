@@ -1,103 +1,28 @@
 # ASRYO project status (24 Dec 2026)
 
-Status words: **Done** (built and verified), **Partial** (part built and verified, the rest named),
-**Blocked** (needs the owner, step listed), **Not started**, **Untested**.
-Production (Worker v53), DNS, `main`, payment settings and customer data are unchanged. Ordering is off.
+## Restart checkpoint
 
-Preview: https://asryo-cf-preview.aryanjaiswal7379.workers.dev/ (release layer `cf-integration-20261224b`)
-Code: `asryo-commerce` branch `cloudflare-integration` @ `0e3a88b`; mirrored to the private repository
-`asryo-private`, branch `canonical`.
+- Branch `cloudflare-integration` (public repository) = `canonical` (private repository). `main` is untouched.
+- Live site: Worker `asryo-public-storefront` v53 `003f4ac9`, unchanged. Preview storefront: `cf-integration-20261224f`.
+- Run all tests: `npm run check` and, with `MINIFLARE_DIR`, `ESBUILD_DIR` and `CHROME` set, `npm run test:cloudflare`. GitHub runs both on every push to `cloudflare-integration`.
+- **Next task when the backend is deployed:** run `scripts/verify-backend.mjs`, add the service binding `COMMERCE` → `asryo-cf-backend-preview` to `asryo-cf-preview`, then repeat the browser journey there.
+- **Next tasks that need nobody:** the "Not built" list in `docs/admin-and-integrations.md`, product structured data and social previews, image weight on the homepage, and a rehearsal of the full release on `asryo-release-drill`.
 
-## 1. Source code and infrastructure
+## What works
 
-| Item | Status | Evidence / next step |
+| Area | State | Evidence |
 |---|---|---|
-| Worker v53 source recovery | **Blocked** (partial) | All 32 modules verified server-side against the manifest and copied intact into the preview Worker. A full byte copy can't leave Cloudflare through this connector (~22 KB per call; the bundle is 10 MB). Owner step A |
-| Private canonical repository | **Partial** | `asryo-private` branch `canonical` holds the full commerce history plus the Worker integration. The v53 modules arrive with owner step A. `main` of both repos untouched. The public repo stays public: the live site loads files from its commit `ff14cfee` |
-| External dependencies | **Done** | `docs/infrastructure.md`, `docs/cloudflare-release.md` §5: Vercel production images, GitHub raw files, Railway (unused by the live site), Razorpay (Railway API only), Shiprocket (not integrated), Resend (not configured) |
-| Railway availability and backup | **Blocked** | Both Railway hosts return "Not Found". No Railway access from here. Owner step B |
-| D1 backups | **Done** | Production votes copied into `asryo-design-feedback-restore-test`; identical row count and content hash; Time Travel bookmark kept |
-| DNS verification | **Blocked** | The read was refused by auto mode twice. Owner step C |
-| Billing of new Cloudflare resources | **Done** (plan inferred) | New: Workers `asryo-cf-preview` and `asryo-release-drill`; D1 `asryo-preview-feedback` and `asryo-design-feedback-restore-test` (24 KB each, 4 of 10 free-plan databases). Standard Workers have no per-script fee (the $0.02/script fee applies only to Workers for Platforms). Free allowances: 100k requests/day (Free) or 10M/month included (Paid); D1 5 GB, 5M rows read and 100k written per day. The plan itself can't be read by the connector (403). The 10 MB live Worker exceeds the 3 MB Free limit, so the account is almost certainly on Workers Paid ($5/month, already being paid); preview traffic is negligible within its allowance. Owner can confirm in Dashboard → Billing |
+| Customer pages in one design | On the preview | 36 page checks; one failure (Shadowbound title width) fixed and rechecked |
+| Shop, bag, checkout, account, password reset, contact form, PIN check | Works on the Cloudflare build locally | Browser journey, 13 steps |
+| Admin dashboard and roles | Works on the Cloudflare build locally | Same journey, every section at 1360 and 390 px |
+| Backend routes | Bundle ready, not deployed | 15 route checks, 63 tests in the Cloudflare runtime |
+| Shipping | Simulator only; no real Shiprocket account tested | `scripts/test-business.mjs` |
+| Razorpay | Imitated replies only; no real test keys tested | `test-commerce`, `test-business` |
+| Scheduled jobs, alerts, reports | Tested; not running anywhere | Same |
+| Data migration | Tested with synthetic data | `run-migration-test.mjs` |
+| Site monitor | Written; GitHub runs schedules only from `main` | `scripts/test-monitor.mjs` |
 
-## 2. Website redesign (on the Cloudflare preview)
-
-| Item | Status | Evidence / next step |
-|---|---|---|
-| Approved Vercel improvements | **Partial** | Carried over: accessibility (labels 5.65:1, distinct link names), declutter (repeated grid removed), premium information pages. Not applicable: the Vercel homepage layout (different design) and its service worker |
-| Consistent premium styling | **Partial** | Done: homepage, Contact, Shipping, Returns, Privacy, Terms. Still in the old shop frame: `/shop`, `/oversized-t-shirts`, `/hoodies`, `/tracksuits`, `/collections`, `/size-guide`, `/cart`, `/account`. These belong with the commerce work in §3 |
-| Remove repetitive product appearances | **Done** (homepage) | The "Find your expression" grid repeated the six hero campaigns; removed. Nav, footer and hero links now go to the Signature Six. No JS errors |
-| Preserve designs, artwork, branding | **Done** | No artwork, image or brand asset changed; v53 modules unchanged (hash-verified) |
-| Image optimisation | **Partial** | Mobile layouts verified at 390 px. Remaining: ~595 KiB (mobile) / ~3.8 MB (desktop) of image savings in the HD hero images embedded in the Worker and in Vercel-hosted images. Re-encoding needs the image files (owner step A gives them) |
-
-## 3. E-commerce functionality
-
-The commerce backend exists in this repository (`server.mjs`, `commerce.mjs`, `inventory.mjs`, `operations.mjs`;
-Node + SQLite, built for Railway). Its tests pass locally with mocked email and a mocked payment gateway.
-**It is not hosted anywhere today** and the live Worker answers every `/api/*` route with "store closed".
-
-| Feature | Status | Evidence |
-|---|---|---|
-| Catalogue | Partial | Listings with approval gates; unapproved metadata can't become purchasable (test-commerce) |
-| Inventory | Partial | Size SKUs, stale-count and duplicate-adjustment protection, alerts (test-inventory 2/2) |
-| Size and variant selection | Partial | Size SKUs per product; preorder capacity shared across sizes |
-| Cart and checkout | Partial | Idempotent checkout, no overselling, GST quote, COD gating (test-commerce 20/20) |
-| Customer registration and accounts | Partial | Verify email → activate → log in → history (test-customer-flow) |
-| Order management and tracking | Partial | Lifecycle, cancellations, fulfilment with real courier fields, private tracking (test-commerce) |
-| Early-access registration | Partial | 34/34 isolated tests (P1-12); switched off on the live Worker |
-| Razorpay (test mode) | Blocked | Order creation, signature and webhook verification and refunds pass against a mock. A real test-mode run needs a hosted backend and test keys (owner step D) |
-| Shiprocket (isolated test) | Not started | Not integrated anywhere. Needs a Shiprocket test account (owner step E) and an integration module |
-| Secure admin dashboard | Partial | Staff sessions, revocation, CSV-injection guard (test-operations 10/10); `admin.html` exists |
-
-"Partial" here means implemented and tested locally, but not deployed or connected to the storefront.
-
-## 4. Consolidation: decision made (24 Dec): move the backend to Cloudflare
-
-Owner replied "yes" to the recommendation (B). Design: one Durable Object with built-in SQLite holds the
-commerce database. It is synchronous, single-threaded and transactional like the current SQLite, so the
-business modules run unchanged. Plain D1 was ruled out because it has no interactive transactions, which the
-checkout, webhook and stock code relies on.
-
-Step 1 done (commit below):
-- `db-transaction.mjs`: the ten `BEGIN … COMMIT/ROLLBACK` blocks now go through `runTransaction()`. Node
-  behaviour is identical: commerce 20/20, inventory 2/2, operations 10/10, customer flow, early access 34/34,
-  `npm run check`.
-- `cloudflare/do-sqlite.mjs`: a node:sqlite-compatible adapter over Durable Object SQLite. Probed in workerd:
-  foreign keys enforced, rollback on error, multi-statement scripts, upserts, `PRAGMA table_info`; explicit
-  `BEGIN` refused.
-- `cloudflare/test/run-workerd-tests.mjs`: runs the unchanged test files in Cloudflare's runtime (Miniflare 4).
-  **32/32 pass** on Durable Object SQLite.
-
-Step 2 done (commit `4dd21b4` and the migration commit after it); details and test results in `docs/cloudflare-backend.md`:
-- All ~70 API routes run unchanged in a SQLite Durable Object (`cloudflare/backend-worker.mjs`); Node/Railway behaviour unchanged.
-- Same end-to-end customer flow passes on Node and in workerd. Concurrency (no overselling), duplicate requests,
-  rate limiting, restart persistence and integrity verified.
-- Railway → Cloudflare migration with reconciliation of counts, hashes and money/stock sums; tested with synthetic data.
-- Limits and costs evaluated: expected extra cost $0 within the Workers Paid allowances.
-
-Next steps:
-1. Upload the isolated preview backend (blocked: owner step F).
-2. Point the preview storefront's `/api/*` at it through a service binding.
-3. Build the shop pages in the premium frame; make early access functional.
-4. Razorpay test mode (owner keys as secrets) and a Shiprocket module against a mock.
-
-Previous options, for the record:
-
-The backend needs a host before §3 can be finished end to end. Two options:
-
-- **A. Restore Railway.** Fastest: the code runs as it is. Likely needs a paid Railway plan, an extra provider and extra cost.
-- **B. Move the backend to Cloudflare (Workers + D1).** One platform and one deployment process; no new provider. Requires porting about 1,500 lines from synchronous SQLite to D1 and re-running the tests. More engineering, over several sessions.
-
-Recommended: **B**. It matches "one canonical codebase" and adds no new charges beyond the existing Workers plan.
-
-## 5. Testing done this session
-
-- Unit: Worker integration 13/13; commerce 20/20, inventory 2/2, operations 10/10, customer flow passes; `npm run check` passes.
-- Preview browser QA: homepage + 5 information pages × 2 widths, 12/12 runs all checks PASS; earlier 10-page run 20/20; link crawl 68/68.
-- Data isolation: preview vote → preview D1 only; production unchanged.
-- PageSpeed (preview, mobile): 99 / 100 / 100 (SEO 69 only because the preview is noindex), LCP 2.3 s, CLS 0.
-- Release and rollback rehearsed on a throwaway Worker.
-- **Untested:** a real phone, end-to-end commerce on a hosted backend, real Razorpay test mode, Shiprocket.
+Corrections made on 24 Dec: the store pages are served by the live Worker itself, so no routing change is needed. The Cofounder automations and Design Studio would have failed on Cloudflare; both are fixed and now tested there.
 
 ## Owner steps
 

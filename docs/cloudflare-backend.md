@@ -1,6 +1,6 @@
 # ASRYO commerce backend on Cloudflare
 
-Status: **built and tested locally in workerd; not yet deployed.** Deployable bundle sha256 `f4ad1b48…` (see `build/backend/backend.mjs.json`). Production, DNS, `main`,
+Status: **built and tested locally in workerd; not yet deployed.** The current bundle and its sha256 are in `build/backend/backend.mjs.json`. Dashboard, shipping, payments and jobs: `docs/admin-and-integrations.md`. Production, DNS, `main`,
 Railway and live payment settings are untouched.
 
 ## Architecture
@@ -12,9 +12,9 @@ Railway and live payment settings are untouched.
 | Database adapter | `cloudflare/do-sqlite.mjs` | Presents Durable Object SQLite as the `prepare/get/all/run/exec` API the code already uses. |
 | Worker + Durable Object | `cloudflare/backend-worker.mjs` | One SQLite Durable Object (`AsryoStore`, name `asryo-store`) holds the whole store, so every order, stock change and refund is serialised through one transactional database, like the single Node process. Only `/api/*` and `/healthz` are served. |
 | Migration | `migration.mjs`, `scripts/migration-export.mjs` | Railway → Cloudflare copy with reconciliation (below). |
-| Build | `scripts/build-backend-worker.mjs` | Bundles to `deploy/cloudflare-worker/build/backend/backend.mjs` (192 KB). |
+| Build | `scripts/build-backend-worker.mjs` | Bundles to `deploy/cloudflare-worker/build/backend/backend.mjs` (about 380 KB, including the dashboard). |
 | Guarded deploy | `scripts/deploy-backend-preview.mjs` | The only deploy command. Refuses unless: name `asryo-cf-backend-preview`, workers.dev only, no routes/domains, no bindings except its own Durable Object, `STORE_READY=false`, `PAYMENTS_MODE=disabled`, no secrets as plain variables, branch `canonical`, bundle hash = tested build. 7 guard tests. |
-| Route check | `scripts/verify-backend.mjs` | Read-only: health, robots, noindex on every response, store closed, 9 admin endpoints 401, admin login fails closed, foreign-origin writes 403, checkout refused, unsigned webhook refused. 13/13 on the deployable bundle locally. |
+| Route check | `scripts/verify-backend.mjs` | Read-only: health, robots, noindex on every response, store closed, 9 admin endpoints 401, admin login fails closed, foreign-origin writes 403, checkout refused, unsigned webhook refused. 15/15 on the deployable bundle locally. |
 
 ## Tests (all passing, 24 Dec 2026)
 
