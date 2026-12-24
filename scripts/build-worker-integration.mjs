@@ -11,6 +11,7 @@ const release=await readFile('deploy/cloudflare-worker/integration/release-entry
 const policy=await readFile('deploy/cloudflare-worker/integration/policy-pages.mjs','utf8');
 const storeFrame=await readFile('deploy/cloudflare-worker/integration/store-frame.mjs','utf8');
 const gate=await readFile('deploy/cloudflare-worker/integration/commerce-gate.mjs','utf8');
+const early=await readFile('deploy/cloudflare-worker/integration/early-access.mjs','utf8');
 const siteFrame=await readFile('deploy/cloudflare-worker/integration/site-frame.mjs','utf8');
 const storeCss=await readFile('deploy/cloudflare-worker/integration/store-frame-css.mjs','utf8');
 const previewEntry=await readFile('deploy/cloudflare-worker/preview/preview-entry.mjs','utf8');
@@ -18,8 +19,8 @@ const qaHtml=await readFile('scripts/qa/worker-check.html','utf8');
 const qaPage=`export const QA_PAGE=${JSON.stringify(qaHtml)};\n`;
 
 const out={
-  release:{mainModule:'release-entry.mjs',modules:{'release-entry.mjs':release,'policy-pages.mjs':policy,'store-frame.mjs':storeFrame,'store-frame-css.mjs':storeCss,'site-frame.mjs':siteFrame,'commerce-gate.mjs':gate}},
-  preview:{mainModule:'preview-entry.mjs',modules:{'release-entry.mjs':release,'policy-pages.mjs':policy,'store-frame.mjs':storeFrame,'store-frame-css.mjs':storeCss,'site-frame.mjs':siteFrame,'commerce-gate.mjs':gate,'preview-entry.mjs':previewEntry,'qa-page.mjs':qaPage}},
+  release:{mainModule:'release-entry.mjs',modules:{'release-entry.mjs':release,'policy-pages.mjs':policy,'store-frame.mjs':storeFrame,'store-frame-css.mjs':storeCss,'site-frame.mjs':siteFrame,'commerce-gate.mjs':gate,'early-access.mjs':early}},
+  preview:{mainModule:'preview-entry.mjs',modules:{'release-entry.mjs':release,'policy-pages.mjs':policy,'store-frame.mjs':storeFrame,'store-frame-css.mjs':storeCss,'site-frame.mjs':siteFrame,'commerce-gate.mjs':gate,'early-access.mjs':early,'preview-entry.mjs':previewEntry,'qa-page.mjs':qaPage}},
 };
 await mkdir('deploy/cloudflare-worker/build',{recursive:true});
 for(const [k,v] of Object.entries(out)){

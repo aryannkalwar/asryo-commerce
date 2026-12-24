@@ -63,13 +63,10 @@ Workers Paid includes per month: 1M Durable Object requests, 400,000 GB-s durati
 | Rows written | ~50 per order incl. indexes; 10k orders ≈ 0.5M | 50M | $0 |
 | Storage | < 100 MB for years of orders | 5 GB | $0 |
 
-**The account's plan is not confirmed.** The billing API refuses this connection (HTTP 403), and the earlier inference (the live Worker is too large for Free) is wrong: Cloudflare now measures Worker size uncompressed with a 64 MiB limit on both plans. The owner must read the plan in the dashboard (Manage account → Billing → Subscriptions) before deployment:
+**The account is on Workers Free (confirmed by the owner, 24 Dec 2026).** No charges are possible: past a daily cap, requests fail until the next day instead of billing. Durable Object caps: 100,000 requests, 13,000 GB-s, 5M rows read, 100,000 rows written, 5 GB stored. Workers Builds: 3,000 minutes/month. The table above is for Workers Paid and applies only if the owner upgrades.
 
-- **Workers Free:** no charges are possible. SQLite Durable Objects run within daily caps (100,000 requests, 13,000 GB-s, 5M rows read, 100,000 rows written, 5 GB stored); beyond a cap, operations fail instead of billing. Workers Builds: 3,000 build minutes/month.
-- **Workers Paid ($5/month, already being paid if this is the plan):** the table above applies, and usage beyond the allowances is billed. Workers Builds: 6,000 minutes/month, then $0.005/minute. A deploy here runs no build step (about a minute per push), so tens of pushes a month use well under 1% of that.
+Before launch, watch CPU time (password hashing is the heaviest step) and the daily caps: an exceeded cap on launch day would close the store.
 
-Before relying on automatic deploys on Paid, set a billing notification (Notifications → Billing → Usage-based billing) so any usage above the allowances is reported.
+## Deployment status
 
-## Deployment status and blocker
-
-The deployable bundle is 192 KB. The Cloudflare connector only accepts uploads that are typed into it, and the account has no Workers Builds (GitHub) connection, so the backend cannot be uploaded from here without transcribing the whole bundle by hand. Options are listed in `project-status.md` (owner step F). Once uploaded, it becomes a separate Worker `asryo-private` with its own Durable Object namespace and no production bindings, with `STORE_READY=false` and `PAYMENTS_MODE=disabled`.
+Live since 24 Dec 2026 as Worker `asryo-private` (https://asryo-private.aryanjaiswal7379.workers.dev), deployed by Workers Builds from the private repository. Own Durable Object namespace, no production bindings, `STORE_READY=false`, `PAYMENTS_MODE=disabled`. The preview storefront reaches it through the service binding `COMMERCE`; the live site has no such binding.

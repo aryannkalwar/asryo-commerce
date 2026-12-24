@@ -16,7 +16,7 @@ import { renderPolicy } from './policy-pages.mjs';
 import { commerce } from './commerce-gate.mjs';
 import { FRAMED_PATHS, frameHtml } from './store-frame.mjs';
 
-export const RELEASE_ID = 'cf-integration-20261224f';
+export const RELEASE_ID = 'cf-integration-20261224g';
 
 const NAMES = {
   'core-logo': 'Core Logo', motion: 'Motion', balance: 'Balance',

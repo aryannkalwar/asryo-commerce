@@ -143,7 +143,8 @@ test('failing jobs back off, raise one alert, and recover',async()=>{
  await runJob(db,'orders',{env:base,fetcher:gateway(false)});assert.equal(automationOverview(db).alerts.find(a=>a.key==='job:orders').state,'resolved');assert.equal(status(db,id).status,'cancelled');
 });
 test('due jobs run together, a second call does nothing, idle stores wait 15 minutes, new work wakes them',async()=>{
- const db=fixture(),now=Date.now(),off={NODE_ENV:'test'},r=await runDueJobs(db,{env:off,fetcher:()=>{throw Error('no network expected');},now});
+ // Fixed clock at 12:00 in India: near 08:00 the daily report is due sooner than the 15-minute idle wait.
+ const db=fixture(),now=Date.parse(new Date().toISOString().slice(0,10)+'T06:30:00Z')+864e5,off={NODE_ENV:'test'},r=await runDueJobs(db,{env:off,fetcher:()=>{throw Error('no network expected');},now});
  assert(r.ran.length>=6);assert(r.ran.every(x=>x.status==='ok'),JSON.stringify(r.ran));assert.equal((await runDueJobs(db,{env:off,now})).ran.length,0);assert.equal(r.nextRunAt,now+15*60000);
  await order(db);assert.equal(wakeOrders(db),true);assert(nextRun(db)<=Date.now()+60000);assert.equal((await runDueJobs(db,{env:{...off,AUTOMATION_ENABLED:'false'},now:now+1e9})).ran.length,0);
 });

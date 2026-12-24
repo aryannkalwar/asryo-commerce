@@ -95,14 +95,19 @@ export function renderPolicy(path) {
   if (!page) return null;
   const body = page.blocks.map(([kind, text]) =>
     kind === 'h2' ? `<h2>${esc(text)}</h2>` : kind === 'p-html' ? `<p>${text}</p>` : `<p>${esc(text)}</p>`).join('');
+  return pageShell(path, page, body);
+}
+
+// Shared page around trusted body HTML; also used by early-access.mjs.
+export function pageShell(path, { title, h1, description, eyebrow = 'ASRYO / The details', head = '' }, body) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-    + `<title>${esc(page.title)} | ASRYO</title><meta name="description" content="${esc(page.description)}">`
+    + `<title>${esc(title)} | ASRYO</title><meta name="description" content="${esc(description)}">`
     + `<link rel="canonical" href="https://asryo.com${path}"><link rel="icon" href="/assets/asryo-black-favicon.png">`
-    + '<link rel="stylesheet" href="/asryo-flagship.css">' + STYLE + '</head><body>'
+    + '<link rel="stylesheet" href="/asryo-flagship.css">' + STYLE + head + '</head><body>'
     + '<a class="skip" href="#main">Skip to content</a>'
     + '<div class="announcement" role="status">Drop 001 · Collection preview — online orders and accounts are not open yet</div>'
     + siteHeader(path)
-    + `<main id="main" class="shell policy"><p class="eyebrow">ASRYO / The details</p><h1>${esc(page.h1)}</h1>${body}`
+    + `<main id="main" class="shell policy"><p class="eyebrow">${esc(eyebrow)}</p><h1>${esc(h1)}</h1>${body}`
     + '<p class="provisional">Provisional pre-launch information. Ordering is not open.</p></main>'
     + SITE_FOOTER
     + '</body></html>';

@@ -17,7 +17,7 @@ async function load(){
   await cp('deploy/cloudflare-worker/preview/preview-entry.mjs',join(dir,'preview-entry.mjs'));
   await cp('deploy/cloudflare-worker/integration/policy-pages.mjs',join(dir,'policy-pages.mjs'));
   await cp('deploy/cloudflare-worker/integration/store-frame.mjs',join(dir,'store-frame.mjs'));
-  for(const f of ['store-frame-css.mjs','site-frame.mjs','commerce-gate.mjs'])await cp('deploy/cloudflare-worker/integration/'+f,join(dir,f));
+  for(const f of ['store-frame-css.mjs','site-frame.mjs','commerce-gate.mjs','early-access.mjs'])await cp('deploy/cloudflare-worker/integration/'+f,join(dir,f));
   await writeFile(join(dir,'store.html'),await readFile('public/store.html','utf8'));
   await writeFile(join(dir,'qa-page.mjs'),'export const QA_PAGE="<p>qa</p>";');
   await writeFile(join(dir,'signature-gallery-entry.mjs'),`
@@ -188,4 +188,14 @@ test('with a commerce binding, API and store pages reach the backend; votes and 
   seen.length=0;const vote=await m.preview.default.fetch(new Request('https://p.workers.dev/api/design-vote',{method:'POST',body:'{}'}),env,{});assert.equal((await vote.json()).body,'{}');await m.preview.default.fetch(new Request('https://p.workers.dev/'),env,{});assert.deepEqual(seen,[]);
   const without=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),{},{})).text();assert.match(without,/Shopping bag\./,'no binding: closed-store page as today');
   const broken=await (await m.preview.default.fetch(new Request('https://p.workers.dev/cart'),{COMMERCE:{fetch:async()=>new Response('x',{status:500})}},{})).text();assert.match(broken,/Shopping bag\./,'backend down: closed-store page');
+});
+
+test('early access: registration, cancellation and confirmation pages exist whenever the backend can issue their links', async()=>{
+  const env={COMMERCE:{fetch:async()=>{throw Error('static page must not call the backend');}}},get=p=>m.preview.default.fetch(new Request('https://p.workers.dev'+p),env,{});
+  for(const [p,h1,script] of [['/preorders.html','Early access.','/api/early-access'],['/unsubscribe.html?token='+'a'.repeat(64),'Leave the list.','/api/early-access/unsubscribe'],['/early-access-confirmed.html','on the list.',null]]){
+    const res=await get(p),html=await res.text();assert.equal(res.status,200,p);assert.ok(html.includes(h1),p);assert.match(html,/site-nav/);assert.match(html,/<\/footer><\/body><\/html>$/);
+    if(script)assert.ok(html.includes("'"+script+"'"),p);assert.ok(!html.includes('a'.repeat(64)),'the token is not echoed into the page');
+    for(const [,code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(code);
+  }
+  const server=await readFile('server.mjs','utf8');for(const p of ['/unsubscribe.html','/early-access-confirmed.html'])assert.ok(server.includes(p),'backend link changed: '+p);
 });

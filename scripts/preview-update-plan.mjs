@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 const sha = s => createHash('sha256').update(s).digest('hex');
 const base = process.argv[2] || 'HEAD';
 const files = { 'release-entry.mjs': 'integration', 'policy-pages.mjs': 'integration', 'store-frame.mjs': 'integration', 'store-frame-css.mjs': 'integration',
-  'site-frame.mjs': 'integration', 'commerce-gate.mjs': 'integration', 'preview-entry.mjs': 'preview' };
+  'site-frame.mjs': 'integration', 'commerce-gate.mjs': 'integration', 'early-access.mjs': 'integration', 'preview-entry.mjs': 'preview' };
 const changed = {}, added = {}, expected = {};
 for (const [name, folder] of Object.entries(files)) {
   const path = `deploy/cloudflare-worker/${folder}/${name}`;
@@ -42,7 +42,7 @@ const raw=await cloudflare.request({method:'GET',path:\`/accounts/\${accountId}/
 const boundary=raw.slice(2,raw.indexOf('\\r\\n'));
 const parts=raw.split('--'+boundary).slice(1,-1).map(p=>{const h=p.indexOf('\\r\\n\\r\\n');const head=p.slice(0,h);return{name:/name="([^"]+)"/.exec(head)[1],type:/Content-Type: ([^\\r\\n]+)/.exec(head)[1],body:p.slice(h+4,-2)};});
 const mods=new Map(parts.map(p=>[p.name,p]));
-for(const [n,c] of Object.entries(changed)){const m=mods.get(n);if(!m)throw Error('missing '+n);if(await hex(m.body)!==c.before)throw Error(n+' in preview is not the expected base');let t=m.body;for(const [o,nw] of c.edits){if(t.split(o).length!==2)throw Error('edit not unique in '+n);t=t.replace(o,()=>nw);}m.body=t;}
+for(const [n,c] of Object.entries(changed)){const m=mods.get(n);if(!m)throw Error('missing '+n);if(await hex(m.body)!==c.before)throw Error(n+' in preview is not the expected base');let t=m.body;for(const [o,nw] of c.edits){if(o===''){t+=nw;continue;}if(t.split(o).length!==2)throw Error('edit not unique in '+n);t=t.replace(o,()=>nw);}m.body=t;}
 for(const [n,t] of Object.entries(added))mods.set(n,{name:n,type:'application/javascript+module',body:t});
 for(const [n,h] of Object.entries(expected)){const got=await hex(mods.get(n).body);if(got!==h)throw Error(n+' hash '+got+' != '+h);}
 const settings=(await cloudflare.request({method:'GET',path:\`/accounts/\${accountId}/workers/scripts/\${name}/settings\`})).result;
@@ -50,7 +50,7 @@ const meta={main_module:'preview-entry.mjs',compatibility_date:settings.compatib
 const form=new FormData();form.append('metadata',new Blob([JSON.stringify(meta)],{type:'application/json'}));
 for(const m of mods.values())form.append(m.name,new Blob([m.body],{type:m.type}),m.name);
 const up=await cloudflare.request({method:'PUT',path:\`/accounts/\${accountId}/workers/scripts/\${name}\`,body:form});
-const after=(await cloudflare.request({method:'GET',path:\`/accounts/\${accountId}/workers/scripts/\${name}/settings\`})).result.bindings.map(b=>b.type+':'+b.name+':'+(b.id||''));
+const after=(await cloudflare.request({method:'GET',path:\`/accounts/\${accountId}/workers/scripts/\${name}/settings\`})).result.bindings.map(b=>b.type+':'+b.name+':'+(b.id||b.service||''));
 return {ok:up.success,modules:mods.size,bindings:after,verified:Object.keys(expected)};
 }`;
 writeFileSync('deploy/cloudflare-worker/build/preview-update.js', code);

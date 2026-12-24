@@ -3,9 +3,10 @@
 ## Restart checkpoint
 
 - Branch `cloudflare-integration` (public repository) = `canonical` (private repository). `main` is untouched.
-- Live site: Worker `asryo-public-storefront` v53 `003f4ac9`, unchanged. Preview storefront: `cf-integration-20261224f`.
+- Live site: Worker `asryo-public-storefront` v53 `003f4ac9`, unchanged. Preview storefront: `cf-integration-20261224g`, connected to the preview backend `asryo-private` through the service binding `COMMERCE`.
 - Run all tests: `npm run check` and, with `MINIFLARE_DIR`, `ESBUILD_DIR` and `CHROME` set, `npm run test:cloudflare`. GitHub runs both on every push to `cloudflare-integration`.
-- **Next task when the backend is deployed:** run `scripts/verify-backend.mjs`, add the service binding `COMMERCE` → `asryo-private` to `asryo-cf-preview`, then repeat the browser journey there.
+- The preview backend is live (24 Dec, Cloudflare build `12e06c40`): own database, ordering closed, payments off. Every push to private `canonical` redeploys it through the guarded command. Plan: Workers Free (owner, 24 Dec), so limits stop the service instead of billing.
+- **Next with the owner:** preview secrets (step G) so admin sign-in, verification emails and the full order journey can run on the hosted preview.
 - **Next tasks that need nobody:** the "Not built" list in `docs/admin-and-integrations.md`, product structured data and social previews, image weight on the homepage, and a rehearsal of the full release on `asryo-release-drill`.
 
 ## What works
@@ -13,9 +14,10 @@
 | Area | State | Evidence |
 |---|---|---|
 | Customer pages in one design | On the preview | 36 page checks; one failure (Shadowbound title width) fixed and rechecked |
-| Shop, bag, checkout, account, password reset, contact form, PIN check | Works on the Cloudflare build locally | Browser journey, 13 steps |
+| Shop, bag, checkout, account, password reset, contact form, PIN check | Pages load on the hosted preview; full journey only on the local Cloudflare build | Browser journey, 13 steps |
 | Admin dashboard and roles | Works on the Cloudflare build locally | Same journey, every section at 1360 and 390 px |
-| Backend routes | Bundle ready, not deployed | 15 route checks, 63 tests in the Cloudflare runtime |
+| Backend routes | Live on the preview | 15 route checks and 63 tests on the same bundle locally; hosted: health, storefront, admin lock and store pages checked in a browser |
+| Early access | Works on the hosted preview | Registered and withdrew a synthetic address in a browser; no confirmation emails until an email service is set |
 | Shipping | Simulator only; no real Shiprocket account tested | `scripts/test-business.mjs` |
 | Razorpay | Imitated replies only; no real test keys tested | `test-commerce`, `test-business` |
 | Scheduled jobs, alerts, reports | Tested; not running anywhere | Same |
@@ -49,11 +51,9 @@ Razorpay Dashboard → switch to Test Mode → Account & Settings → API Keys �
 **E. Shiprocket**
 Tell me whether you already have a Shiprocket account. Its API works with your account credentials, which you'd enter as secrets in the same way. I'll build the integration against a local mock until then.
 
-**F. Connect GitHub so the preview backend can deploy** (about 5 minutes; approved 24 Dec)
-0. *Plan check first:* Cloudflare dashboard → Manage account → Billing → Subscriptions. Tell me whether it says Workers Free or Workers Paid. If Paid, also add Notifications → Add → Billing → Usage-based billing, so any usage above the included amounts is emailed to you.
-1. Workers & Pages → Create → Import a repository → Connect GitHub. On GitHub's screen choose **Only select repositories** → `aryannkalwar/asryo-private` (not "All repositories").
-2. Select `asryo-private`. Project name: `asryo-private` (exactly).
-3. Production branch: `canonical`. Turn **off** builds for non-production branches.
-4. Build command: leave empty. Deploy command: `node scripts/deploy-backend-preview.mjs`. Root directory: `/`.
-5. Don't add variables or secrets now. Save and deploy.
-The deploy command checks the configuration first and refuses anything that could touch the live site (see `docs/cloudflare-backend.md`). Tell me when it shows "Success" and I'll verify every route.
+**F. Connect GitHub: done 24 Dec.** Connected as `asryo-private`, branch `canonical`, deploy command `node scripts/deploy-backend-preview.mjs`.
+
+**G. Preview admin password** (about 3 minutes)
+1. Cloudflare dashboard -> Workers & Pages -> `asryo-private` -> Settings -> Variables and Secrets -> Add.
+2. Type **Secret**, name `ADMIN_EMAIL`, value: your email. Add another **Secret**, name `ADMIN_PASSWORD`, value: a new password of 24 or more characters from your password manager. Never send it in chat. Deploy.
+3. Open https://asryo-cf-preview.aryanjaiswal7379.workers.dev/admin-dashboard and sign in.

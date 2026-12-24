@@ -1,6 +1,6 @@
 # Administration, shipping, payments and automation
 
-Built and tested with synthetic data. Nothing here is live: the backend is not deployed, ordering is closed and payments are off.
+Built and tested with synthetic data. It runs on the preview only (24 Dec 2026): ordering is closed, payments are off and the live site is not connected.
 
 ## Dashboard: `/admin-dashboard`
 
