@@ -7,6 +7,7 @@ const STYLE = `*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0
 .skip{position:absolute;left:-999px;background:#fff;padding:12px;z-index:9}.skip:focus{left:8px;top:8px}
 main{--x:clamp(18px,3.4vw,52px)}main p{margin:0}
 ${HERO_STYLE}
+${INTEREST_STYLE}
 .hero-cta{display:inline-flex;align-items:center;justify-content:space-between;gap:24px;min-height:52px;margin-top:12px;padding:14px 22px;background:var(--i);color:var(--b);font-weight:700;text-decoration:none;border:1px solid var(--i)}.hero-cta:hover{background:transparent;color:var(--i)}
 .note{padding:24px var(--x);font-size:15px;color:#555552}.note a{color:inherit;text-underline-offset:4px}.anchor{display:block;scroll-margin-top:24px}
 .story-copy{display:grid;grid-template-columns:1fr 1fr;gap:24px 8vw;padding:clamp(48px,7vw,100px) var(--x);border-top:1px solid #d4d4cf}.story-copy p{max-width:34em;margin-bottom:16px}.story-copy a{color:inherit;text-underline-offset:4px}
