@@ -3,7 +3,7 @@
 // pages with the shared header, footer and theme. Unknown markup is served as it is.
 import { renderPolicy, pageShell } from './policy-pages.mjs';
 import { interestAPI } from './interest-api.mjs';
-import { INTEREST_FORM, INTEREST_STYLE, INTEREST_SCRIPT, withdrawalPage } from './interest-ui.mjs';
+import { INTEREST_FORM, INTEREST_STYLE, INTEREST_SCRIPT, withdrawalPage, verificationPage } from './interest-ui.mjs';
 import { commerce } from './commerce-gate.mjs';
 import { FRAMED_PATHS, frameHtml } from './store-frame.mjs';
 import { HOME } from './home.mjs';
@@ -39,6 +39,7 @@ export function makeHandler(inner) {
       if (u.hostname === 'asryo.com') { const interest = await interestAPI(req, env); if (interest) return interest; }
       if (u.hostname === 'asryo.com' && ['GET', 'HEAD'].includes(req.method)) {
         const path = u.pathname.replace(/\/$/, '') || '/';
+        if (path === '/verify-email.html') { const response = html(verificationPage(pageShell), req); response.headers.set('referrer-policy', 'no-referrer'); response.headers.set('x-robots-tag', 'noindex, nofollow'); return response; }
         if (path === '/unsubscribe.html') { const response = html(withdrawalPage(pageShell), req); response.headers.set('referrer-policy', 'no-referrer'); response.headers.set('x-robots-tag', 'noindex, nofollow'); return response; }
         if (path === '/preorders.html') return html(pageShell(path, {title:'Early access',h1:'Drop 001 starts here.',description:'Register non-binding ASRYO launch interest.',head:`<style>${INTEREST_STYLE}</style>`}, INTEREST_FORM + `<script>${INTEREST_SCRIPT}</script>`), req);
         const own = ownPage(u.pathname.replace(/\/$/, '') || '/', env);
