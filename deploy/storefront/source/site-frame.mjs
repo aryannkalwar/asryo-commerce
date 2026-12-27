@@ -3,11 +3,11 @@
 export const SIZE_GUIDE = true;
 export const NOTICE = '<div class="announcement" role="status">Drop 001 is in development. Orders are not open yet.</div>';
 const BRAND = '<a class="brand" href="/" aria-label="ASRYO home"><img src="/assets/asryo-black-monogram.webp" width="34" height="34" alt="">ASRYO</a>';
-const NAV = '<a href="/shop">Collection</a><a href="/#story">Story</a><a href="/#fit">Size Guide</a><a href="/contact">Contact</a>';
+const NAV = '<a href="/shop">Collection</a><a href="/#story">Story</a><a href="/#fit">Fit Guide</a><a href="/contact">Contact</a>';
 // Order tracking returns to the footer when ordering opens; /track.html itself stays reachable.
 const FOOT = [
   ['Explore', '<a href="/shop">Shop</a><a href="/experience">Lookbook</a><a href="/design-archive.html">Design archive</a><a href="/vote">Vote</a>'],
-  ['Help', (SIZE_GUIDE ? '<a href="/#fit">Size guide</a>' : '') + '<a href="/contact">Contact</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a>'],
+  ['Help', (SIZE_GUIDE ? '<a href="/#fit">Fit guide</a>' : '') + '<a href="/contact">Contact</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a>'],
   ['ASRYO', '<a href="/about.html">About</a><a href="/wishlist">Saved designs</a><a href="/account">Account</a><a href="/cart">Bag</a><a href="/policies.html">Policies</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'],
 ];
 

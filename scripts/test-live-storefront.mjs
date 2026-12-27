@@ -72,3 +72,39 @@ test('GET and HEAD pages agree; fallback routes and design-vote API stay untouch
   }
   for(const path of ['/cart','/checkout','/api/design-vote','/unknown'])assert.equal(await (await handler.fetch(new Request('https://asryo.com'+path),{},{})).text(),'legacy:'+path);
 });
+
+test('Fit Guide is collapsed and every design has a direct early-access button',async()=>{
+  const html=await (await handler.fetch(new Request('https://asryo.com/'),{},{})).text();
+  assert.match(html,/<section class="fit" id="fit"><details><summary>/);
+  assert.match(html,/>Fit Guide</);assert.doesNotMatch(html,/Size Guide/);
+  for(const d of LOOKS){const page=await(await handler.fetch(new Request(`https://asryo.com/${d.id}.html`),{},{})).text();assert.match(page,/<a class="act" href="\/#early-access">Get early access<\/a>/);}
+});
+test('verification is gated; accepted emails contain private expiring tokens and confirm once',async t=>{
+  const e=env();t.after(()=>e.FEEDBACK.close());
+  assert.equal((await(await interestAPI(new Request('https://asryo.com/api/early-access/status'),e)).json()).emailVerificationAvailable,false);
+  e.MAIL_VERIFICATION_ENABLED='true';e.MAIL_FROM='support@asryo.com';e.RESEND_API_KEY='test-only';
+  let mail,count=0;const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);
+  globalThis.fetch=async(url,options)=>{assert.equal(url,'https://api.resend.com/emails');count++;mail=JSON.parse(options.body);return Response.json({id:'mock-id'});};
+  const signup=await(await interestAPI(request('/api/early-access',good),e)).json();assert.equal(signup.emailSent,true);assert.equal(count,1);
+  const verifyToken=mail.text.match(/verify-email\.html\?token=([a-f0-9]{64})/)[1];assert.ok(!JSON.stringify(signup).includes(verifyToken));
+  const page=await handler.fetch(new Request('https://asryo.com/verify-email.html?token='+verifyToken),e,{});assert.equal(page.headers.get('referrer-policy'),'no-referrer');
+  assert.equal(e.FEEDBACK.sqlite.prepare('SELECT COUNT(*) AS n FROM storefront_verified_interest').get().n,0);
+  assert.equal((await interestAPI(request('/api/early-access/verify',{token:verifyToken}),e)).status,200);
+  assert.equal((await interestAPI(request('/api/early-access/verify',{token:verifyToken}),e)).status,400);
+  const repeat=await(await interestAPI(request('/api/early-access',good),e)).json();assert.equal(repeat.emailStatus,'cooldown');assert.equal(count,1);
+  await interestAPI(request('/api/early-access/unsubscribe',{token:signup.cancelUrl.split('=')[1]}),e);
+  assert.equal(e.FEEDBACK.sqlite.prepare('SELECT COUNT(*) AS n FROM storefront_verified_interest').get().n,0);
+  assert.equal(e.FEEDBACK.sqlite.prepare('SELECT COUNT(*) AS n FROM storefront_interest_verifications').get().n,0);
+});
+test('expired confirmation and provider failure never activate interest or claim delivery',async t=>{
+  const e=env();t.after(()=>e.FEEDBACK.close());Object.assign(e,{MAIL_VERIFICATION_ENABLED:'true',MAIL_FROM:'support@asryo.com',RESEND_API_KEY:'test-only'});
+  const original=globalThis.fetch;t.after(()=>globalThis.fetch=original);let mail;
+  globalThis.fetch=async(url,options)=>{mail=JSON.parse(options.body);return Response.json({id:'mock-id'});};
+  await interestAPI(request('/api/early-access',good),e);const token=mail.text.match(/verify-email\.html\?token=([a-f0-9]{64})/)[1];
+  e.FEEDBACK.sqlite.exec('UPDATE storefront_interest_verifications SET expires_at=0');
+  assert.equal((await interestAPI(request('/api/early-access/verify',{token}),e)).status,400);
+  globalThis.fetch=async()=>Response.json({error:'unavailable'},{status:503});
+  const failed=await(await interestAPI(request('/api/early-access',{...good,email:'another@example.invalid'}),e)).json();assert.equal(failed.saved,true);assert.equal(failed.emailSent,false);assert.equal(failed.emailStatus,'failed');
+  assert.equal(e.FEEDBACK.sqlite.prepare('SELECT COUNT(*) AS n FROM storefront_verified_interest').get().n,0);
+  assert.equal(e.FEEDBACK.sqlite.prepare("SELECT COUNT(*) AS n FROM storefront_interest_verifications WHERE email='another@example.invalid'").get().n,0);
+});

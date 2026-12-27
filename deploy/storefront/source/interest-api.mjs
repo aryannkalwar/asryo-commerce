@@ -1,4 +1,5 @@
-// Separate pending-interest registry in FEEDBACK. No account, order, newsletter or payment is created.
+// Launch interest only. Confirmation does not create an account, order or payment.
+import {verificationAvailable,sendVerification} from './interest-mail.mjs';
 const headers = {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'};
 const json = (body, status=200, extra={}) => Response.json(body,{status,headers:{...headers,...extra}});
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -14,11 +15,11 @@ async function input(req) {
 
 export async function interestAPI(req,env) {
   const url=new URL(req.url),path=url.pathname.replace(/\/$/,'');
-  if(!['/api/early-access','/api/early-access/status','/api/early-access/unsubscribe'].includes(path))return null;
+  if(!['/api/early-access','/api/early-access/status','/api/early-access/unsubscribe','/api/early-access/verify'].includes(path))return null;
   if(!env?.FEEDBACK)return json({error:'Launch interest is temporarily unavailable.'},503);
   if(path.endsWith('/status')){
     if(!['GET','HEAD'].includes(req.method))return json({error:'Method not allowed'},405,{Allow:'GET, HEAD'});
-    try{await env.FEEDBACK.prepare('SELECT 1 FROM storefront_launch_interest LIMIT 1').first();return req.method==='HEAD'?new Response(null,{headers}):json({enabled:true,acceptingInterest:true,emailVerificationAvailable:false,doubleOptIn:true});}
+    try{await env.FEEDBACK.prepare('SELECT 1 FROM storefront_launch_interest LIMIT 1').first();return req.method==='HEAD'?new Response(null,{headers}):json({enabled:true,acceptingInterest:true,emailVerificationAvailable:verificationAvailable(env),doubleOptIn:true});}
     catch{return json({error:'Launch interest is temporarily unavailable.'},503);}
   }
   if(req.method!=='POST')return json({error:'Method not allowed'},405,{Allow:'POST'});
@@ -36,6 +37,16 @@ export async function interestAPI(req,env) {
       ]);
       return json({ok:true}); // Idempotent; does not disclose whether an address exists.
     }
+    if(path.endsWith('/verify')){
+      if(typeof body.token!=='string'||!/^[a-f0-9]{64}$/.test(body.token))return json({error:'This confirmation link is invalid or expired.'},400);
+      const tokenHash=await hash(body.token);
+      // D1 batch is transactional. A concurrent second confirmation cannot reuse the token.
+      const result=await db.batch([
+        db.prepare('INSERT INTO storefront_verified_interest(email,verified_at) SELECT v.email,? FROM storefront_interest_verifications v JOIN storefront_launch_interest i ON i.email=v.email WHERE v.token_hash=? AND v.used_at IS NULL AND v.expires_at>=? AND i.expires_at>=? ON CONFLICT(email) DO UPDATE SET verified_at=excluded.verified_at').bind(now,tokenHash,now,now),
+        db.prepare('UPDATE storefront_interest_verifications SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>=?').bind(now,tokenHash,now),
+      ]);
+      return result[0].meta?.changes?json({verified:true}):json({error:'This confirmation link is invalid, expired or already used. Register again for a fresh link.'},400);
+    }
     const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
     if(body.consent!==true||body.website||email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))return json({error:'Enter a valid email address and tick the consent box.'},400);
     // Daily-rotating hash; never store raw IP addresses. Count all valid attempts atomically.
@@ -50,6 +61,21 @@ export async function interestAPI(req,env) {
       db.prepare('INSERT INTO storefront_interest_tokens (token_hash,email,expires_at) SELECT ?,email,? FROM storefront_launch_interest WHERE email = ?').bind(tokenHash,now+RETENTION,email),
     ]);
     if(!result[2].success||!result[2].meta?.changes)return json({error:'The interest list is full. Please try again later.'},503);
-    return json({saved:true,status:'pending_verification',cancelUrl:`/unsubscribe.html?token=${privateToken}`},201);
+    let emailSent=false,emailStatus='unavailable';
+    if(verificationAvailable(env)){
+      try{
+        const cooldown=await db.prepare('INSERT INTO storefront_email_cooldowns(email,next_send_at) VALUES (?,?) ON CONFLICT(email) DO UPDATE SET next_send_at=excluded.next_send_at WHERE next_send_at<=? RETURNING email').bind(email,now+300,now).first();
+        if(cooldown){
+          const verifyToken=token(),verifyHash=await hash(verifyToken);
+          await db.batch([
+            db.prepare('DELETE FROM storefront_interest_verifications WHERE expires_at < ?').bind(now),
+            db.prepare('INSERT INTO storefront_interest_verifications(token_hash,email,expires_at) VALUES (?,?,?)').bind(verifyHash,email,now+86400),
+          ]);
+          try{emailSent=await sendVerification(env,email,verifyToken,privateToken);emailStatus='accepted';}
+          catch{await db.prepare('DELETE FROM storefront_interest_verifications WHERE token_hash=?').bind(verifyHash).run();emailStatus='failed';}
+        }else emailStatus='cooldown';
+      }catch{emailStatus='failed';}
+    }
+    return json({saved:true,status:'pending_verification',emailSent,emailStatus,cancelUrl:`/unsubscribe.html?token=${privateToken}`},201);
   }catch{return json({error:'We could not save your request. Please try again later or email support@asryo.com.'},503);}
 }
