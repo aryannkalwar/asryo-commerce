@@ -17,8 +17,10 @@ All 51 uploaded modules match the intended source or the unchanged v57 originals
 
 The additive migration created separate confirmation/cooldown tables without modifying existing votes or interest records. Live checks passed for the homepage, six early-access links, published support address and accepting-interest status. Orders remain closed.
 
-## Email delivery blocker
+## Email delivery activation — 27 December 2026
 
-Confirmation code is deployed but sending is disabled. No RESEND_API_KEY or MAIL_FROM exists in the production Worker or checked Railway environments. Cloudflare sending currently allows verified destinations only and has no sending domain configured. See EMAIL_SETUP.md for secure sender configuration.
+Email confirmation is now ACTIVE. Resend domain asryo.com is verified; three requested DNS records were added while preserving GoDaddy inbox routing. The owner saved RESEND_API_KEY as a Worker secret; MAIL_FROM=support@asryo.com and MAIL_VERIFICATION_ENABLED=true are configured.
 
-Live status correctly reports emailVerificationAvailable=false. Pending interest can still be saved, and the form states the limitation. A verified sender, provider secret and real owner-controlled inbox test are required before enabling delivery. No paid plan was activated.
+Current Worker version: 5e24f3c8-2b6d-47a7-beec-2f34f59acdb0; deployment 7bd457c8-9a56-4711-aae8-308bab16682b. Code and original assets are inherited from the published source; settings-only updates follow v58. Pre-activation rollback is cb410617-9fc3-42a2-8bb7-f617222de9ee (includes the key, sending disabled).
+
+Real end-to-end test passed: signup accepted, confirmation email received in the owner's Gmail INBOX from support@asryo.com, SPF/DKIM/DMARC all passed, confirmation POST returned verified=true, withdrawal returned ok=true, and the test registration was removed. No bulk mail, campaign or paid subscription was activated. Status reports emailVerificationAvailable=true.
