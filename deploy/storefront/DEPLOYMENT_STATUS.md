@@ -2,6 +2,16 @@
 
 Status: PUBLISHED to https://asryo.com/ under the owner's existing approval.
 
+## Latest release — owner-approved planning price
+
+- Current version 61: `35d9fde1-86e4-46da-a9a7-d50851682330`, 100% traffic; deployment `bfa02da2-47b8-4da9-aacf-8bc6e0e57204`.
+- Source commit `355135bd031287aeb3171e15e6d2f03281587a8b`, PR #38.
+- Shop and all six main Drop 001 designs show “Planned price · ₹799”, pending final sample approval and production costing. No ₹699/₹899 tier assigned, discount/MRP, stock or checkout claim added. Orders stay closed.
+- Twelve storefront tests passed. The live shop was inspected in the browser. All unchanged production modules and asset bindings were preserved; the original 40 image hashes were accepted with no upload required. Active Resend secret and sender configuration were inherited.
+- Rollback: version 60, `5e24f3c8-2b6d-47a7-beec-2f34f59acdb0`, which retains working email confirmation.
+
+## Earlier release records
+
 - Worker version 58: `8b9e2196-6f21-4e04-a286-550dbca3ff39`.
 - Deployment: `931c7e59-2534-403d-8755-12da8c088bdd` (100% traffic).
 - Source commit: `d98ac049af219ac009565d3382e0f23088878001`, PR #37 (based on the previously deployed improvement branch; neither PR changes main).
