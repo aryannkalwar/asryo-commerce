@@ -2,21 +2,23 @@
 
 Status: PUBLISHED to https://asryo.com/ under the owner's existing approval.
 
-- Worker version 57: `abf8617e-478e-4f88-a5e6-95731e0f5fce`.
-- Deployment: `587f6500-3d85-4261-ab60-81a59f04a80c` (100% traffic).
-- Deployed code matches reviewed source commit `70223b60ffc6769aacd4d7124b664063cca0c3a4`; subsequent commits add the recovered asset manifest and release records only.
-- Rollback version: 55, `485e3e99-5085-4a23-a4e5-74edb8895d1a`.
+- Worker version 58: `8b9e2196-6f21-4e04-a286-550dbca3ff39`.
+- Deployment: `931c7e59-2534-403d-8755-12da8c088bdd` (100% traffic).
+- Source commit: `d98ac049af219ac009565d3382e0f23088878001`, PR #37 (based on the previously deployed improvement branch; neither PR changes main).
+- Rollback: version 57, `abf8617e-478e-4f88-a5e6-95731e0f5fce`. Keep additive tables and any genuine entries during rollback.
 
-## Asset recovery
+## Changes and verification
 
-The original images were found inside the saved `ASRYO_Master_Data_Backup.zip`, in `Original files/ASRYO_20_Designs_HD_Mockups.zip`. All 40 WebP originals matched their live `/assets/design-hd/` files byte for byte before deployment. `assets-manifest.json` was rebuilt from those exact bytes (SHA-256 truncated to 32 hex characters, plus original size). Cloudflare accepted all 40 hashes with zero missing upload buckets; no image was generated, altered or re-uploaded. All 40 were verified again after publication.
+All six design pages have direct early-access buttons. Navigation says Fit Guide; its optional measurement form is collapsed by default. Desktop expansion and the 390px review layout were inspected, followed by the live homepage and Cosmic Edition-to-signup interaction.
 
-The new version preserves the original asset routing, ARCHIVE_IMAGES KV namespace, FEEDBACK D1 binding and all unchanged legacy modules. All 50 deployed code modules were hash-verified before deployment. The signup migration creates separate tables without changing votes or commerce records.
+The full local suite passed 67 tests, including 11 storefront tests using isolated SQLite. Confirmation-provider responses were mocked; no real verification email was sent. Tests cover single-use and expired tokens, GET without confirmation, email cooldown, failure messaging and withdrawal cascades.
 
-## Live validation
+All 51 uploaded modules match the intended source or the unchanged v57 originals. ARCHIVE_IMAGES, FEEDBACK and ASRYO_HD_ASSETS bindings and asset routing are retained. All 40 original image hashes were accepted with no missing upload buckets, and every live image was compared against the original manifest after publishing (size and SHA-256 truncated to 32 hex characters).
 
-Passed: homepage CTA/form, Coming Soon shop, support email, shipping copy, all six design pages without GSM, 40 image checks, signup status, ordering still closed, synthetic signup persistence and withdrawal. The synthetic `.invalid` test address was withdrawn; no test email remains. Existing vote count remained one.
+The additive migration created separate confirmation/cooldown tables without modifying existing votes or interest records. Live checks passed for the homepage, six early-access links, published support address and accepting-interest status. Orders remain closed.
 
-The full local suite passed 64 tests before deployment; the eight new storefront tests use isolated SQLite. Desktop and mobile-width layouts were reviewed before publication, and the live homepage and active signup section were inspected afterward.
+## Email delivery blocker
 
-The email registry records pending-verification interest only. Email verification/delivery is not connected, and no active newsletter, account, order or payment is created. Orders remain closed.
+Confirmation code is deployed but sending is disabled. No RESEND_API_KEY or MAIL_FROM exists in the production Worker or checked Railway environments. Cloudflare sending currently allows verified destinations only and has no sending domain configured. See EMAIL_SETUP.md for secure sender configuration.
+
+Live status correctly reports emailVerificationAvailable=false. Pending interest can still be saved, and the form states the limitation. A verified sender, provider secret and real owner-controlled inbox test are required before enabling delivery. No paid plan was activated.
