@@ -3,11 +3,20 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import {initInventory} from '../inventory.mjs';
-import {initCommerce,saveListing,quote,createCheckout,updateOrder,orderDetail} from '../commerce.mjs';
+import {initCommerce,saveListing,quote,createCheckout as createGatewayCheckout,capturedPayment,updateOrder,orderDetail} from '../commerce.mjs';
 import {initOperations,staffCan,supplierSave,purchaseCreate,purchaseTransition,expenseCreate,expenseVoid,costSave,couponSave,staffSave,managementReport,reportCSV} from '../operations.mjs';
 const owner={role:'owner',email:'owner@example.test'},manager={role:'manager',email:'manager@example.test'},finance={role:'finance',email:'finance@example.test'};
-const env={NODE_ENV:'test',STORE_READY:'true',HIDE_PUBLIC_PRODUCTS:'false',PUBLIC_BUSINESS_NAME:'Synthetic store',PUBLIC_SUPPORT_EMAIL:'support@example.test',PUBLIC_SUPPORT_PHONE:'9876543210',PUBLIC_RETURN_ADDRESS:'Synthetic address',FULFILMENT_APPROVED:'true',POLICIES_APPROVED:'true',NOTIFICATIONS_APPROVED:'true',RESEND_API_KEY:'synthetic-not-real',MAIL_FROM:'test@example.test',APP_ORIGIN:'https://example.test',COD_APPROVED:'true',COD_PINCODES:'302001',SHIPPING_FEE_PAISE:'0',SHIPPING_GST_BPS:'0'};
-const orderInput={email:'one@example.test',phone:'9876543210',address:{name:'Synthetic customer',line1:'1 Synthetic Road',city:'Jaipur',region:'Rajasthan',postalCode:'302001',country:'India'},items:[{id:'shirt',quantity:1}],paymentMethod:'cash_on_delivery',termsAccepted:true};
+const env={NODE_ENV:'test',STORE_READY:'true',HIDE_PUBLIC_PRODUCTS:'false',PUBLIC_BUSINESS_NAME:'Synthetic store',PUBLIC_SUPPORT_EMAIL:'support@example.test',PUBLIC_SUPPORT_PHONE:'9876543210',PUBLIC_RETURN_ADDRESS:'Synthetic address',FULFILMENT_APPROVED:'true',POLICIES_APPROVED:'true',NOTIFICATIONS_APPROVED:'true',RESEND_API_KEY:'synthetic-not-real',MAIL_FROM:'test@example.test',APP_ORIGIN:'https://example.test',SERVICEABLE_PINCODES:'302001',PAYMENTS_MODE:'test',RAZORPAY_KEY_ID:'rzp_test_synthetic',RAZORPAY_KEY_SECRET:'synthetic-secret',RAZORPAY_WEBHOOK_SECRET:'synthetic-webhook-secret',SHIPPING_FEE_PAISE:'0',SHIPPING_GST_BPS:'0'};
+const orderInput={email:'one@example.test',phone:'9876543210',address:{name:'Synthetic customer',line1:'1 Synthetic Road',city:'Jaipur',region:'Rajasthan',postalCode:'302001',country:'India'},items:[{id:'shirt',quantity:1}],paymentMethod:'razorpay',termsAccepted:true};
+// Operations fixtures use a local provider and captured prepaid payments only.
+async function createCheckout(db,input,key,customer,environment){
+ const order=await createGatewayCheckout(db,input,key,customer,environment,async(_url,options)=>{
+  const body=JSON.parse(options.body);
+  return Response.json({id:'order_'+randomUUID().replaceAll('-',''),amount:body.amount,currency:'INR'});
+ });
+ capturedPayment(db,{id:'pay_'+order.orderId.replaceAll('-',''),order_id:order.gatewayOrderId,status:'captured',currency:'INR',amount:order.amountPaise});
+ return order;
+}
 const coupon={code:'TEST10',kind:'percent',value:1000,minSubtotalPaise:100000,maxDiscountPaise:20000,maxUses:1,startsAt:'2020-01-01',endsAt:'2099-12-31',active:true,expectedRevision:0};
 function fixture(){const db=new DatabaseSync(':memory:');db.exec(`PRAGMA foreign_keys=ON;
  CREATE TABLE products(id TEXT PRIMARY KEY,name TEXT,category TEXT,type TEXT,image TEXT,description TEXT,price_paise INTEGER,stock INTEGER,active INTEGER,options_json TEXT,updated_at TEXT);
@@ -86,3 +95,4 @@ test('staff access changes revoke only staff sessions and never create owner-com
  const staff=await staffSave(db,input,owner,async()=> 'synthetic-hash');db.prepare('INSERT INTO ops_staff_sessions VALUES(?,?,?,?)').run('staff-token-hash',staff.id,Date.now()+10000,new Date().toISOString());db.prepare('INSERT INTO admin_sessions VALUES(?,?,?)').run('owner-token-hash',Date.now()+10000,new Date().toISOString());
  await staffSave(db,{...input,id:staff.id,password:'',enabled:false,expectedRevision:1},owner,async()=> 'not-used');assert.equal(db.prepare('SELECT COUNT(*) n FROM ops_staff_sessions').get().n,0);assert.equal(db.prepare('SELECT COUNT(*) n FROM admin_sessions').get().n,1);assert.equal(db.prepare('SELECT password_hash FROM ops_staff').get().password_hash,'synthetic-hash');db.close();
 });
+

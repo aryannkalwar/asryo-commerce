@@ -5,7 +5,7 @@ import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
-import {randomUUID,createHash} from 'node:crypto';
+import {randomUUID,createHash,createHmac} from 'node:crypto';
 import {saveListing} from '../commerce.mjs';
 
 // Every email and business fact in this test is synthetic and confined to an isolated database.
@@ -13,7 +13,15 @@ const temporary=await mkdtemp(join(tmpdir(),'asryo-customer-flow-'));
 const capture=join(temporary,'mail.json'),preload=join(temporary,'mail-fixture.mjs');
 await writeFile(preload,`import {writeFile} from 'node:fs/promises';
 const network=globalThis.fetch;
+let paymentAmount;
 globalThis.fetch=async(url,options)=>{
+ if(String(url)==='https://api.razorpay.com/v1/orders'){
+  const body=JSON.parse(options.body);paymentAmount=body.amount;
+  return Response.json({id:'order_SyntheticCustomer',amount:body.amount,currency:'INR'});
+ }
+ if(String(url)==='https://api.razorpay.com/v1/payments/pay_SyntheticCustomer'){
+  return Response.json({id:'pay_SyntheticCustomer',order_id:'order_SyntheticCustomer',status:'captured',currency:'INR',amount:paymentAmount});
+ }
  if(String(url)==='https://api.resend.com/emails'){
   await writeFile(process.env.TEST_MAIL_CAPTURE,options.body,{mode:0o600});
   return Response.json({id:'synthetic-delivery'});
@@ -22,7 +30,7 @@ globalThis.fetch=async(url,options)=>{
 };`);
 const probe=createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
 const base=`http://127.0.0.1:${port}`;
-const child=spawn(process.execPath,['--import',preload,'server.mjs'],{cwd:new URL('..',import.meta.url),env:{...process.env,NODE_ENV:'test',PORT:String(port),DATA_DIR:temporary,APP_ORIGIN:base,TEST_MAIL_CAPTURE:capture,STORE_READY:'true',HIDE_PUBLIC_PRODUCTS:'false',PUBLIC_BUSINESS_NAME:'Synthetic QA',PUBLIC_SUPPORT_EMAIL:'support@example.test',PUBLIC_SUPPORT_PHONE:'+919876543210',PUBLIC_RETURN_ADDRESS:'Synthetic address',FULFILMENT_APPROVED:'true',POLICIES_APPROVED:'true',NOTIFICATIONS_APPROVED:'true',RESEND_API_KEY:'synthetic-not-real',MAIL_FROM:'synthetic@example.test',COD_APPROVED:'true',COD_PINCODES:'302001',SHIPPING_FEE_PAISE:'0',SHIPPING_GST_BPS:'0',PAYMENTS_MODE:'disabled',ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD:'synthetic-qa-password-more-than-24-characters'},stdio:['ignore','pipe','pipe']});
+const child=spawn(process.execPath,['--import',preload,'server.mjs'],{cwd:new URL('..',import.meta.url),env:{...process.env,NODE_ENV:'test',PORT:String(port),DATA_DIR:temporary,APP_ORIGIN:base,TEST_MAIL_CAPTURE:capture,STORE_READY:'true',HIDE_PUBLIC_PRODUCTS:'false',PUBLIC_BUSINESS_NAME:'Synthetic QA',PUBLIC_SUPPORT_EMAIL:'support@example.test',PUBLIC_SUPPORT_PHONE:'+919876543210',PUBLIC_RETURN_ADDRESS:'Synthetic address',FULFILMENT_APPROVED:'true',POLICIES_APPROVED:'true',NOTIFICATIONS_APPROVED:'true',RESEND_API_KEY:'synthetic-not-real',MAIL_FROM:'synthetic@example.test',SERVICEABLE_PINCODES:'302001',RAZORPAY_KEY_ID:'rzp_test_synthetic',RAZORPAY_KEY_SECRET:'synthetic-secret',RAZORPAY_WEBHOOK_SECRET:'synthetic-webhook-secret',SHIPPING_FEE_PAISE:'0',SHIPPING_GST_BPS:'0',PAYMENTS_MODE:'test',ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD:'synthetic-qa-password-more-than-24-characters'},stdio:['ignore','pipe','pipe']});
 let logs='';child.stdout.on('data',x=>logs+=x);child.stderr.on('data',x=>logs+=x);
 const request=async(path,body,cookie,extra={})=>fetch(base+path,{method:body?'POST':'GET',headers:{Origin:base,...(body?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{}),...extra},...(body?{body:JSON.stringify(body)}:{})});
 let db;
@@ -51,18 +59,23 @@ try{
  const customer=await verifiedAccount('one@example.test');
  const unrelated=await verifiedAccount('two@example.test');
  assert.equal((await request('/api/admin/commerce',null,customer)).status,401,'customer session cannot become an admin');
- const input={email:'one@example.test',phone:'9876543210',address:{name:'Synthetic customer',line1:'1 Synthetic Road',city:'Jaipur',region:'Rajasthan',postalCode:'302001',country:'India'},items:[{id:'customer-test-shirt',quantity:1}],paymentMethod:'cash_on_delivery',termsAccepted:true};
+ const input={email:'one@example.test',phone:'9876543210',address:{name:'Synthetic customer',line1:'1 Synthetic Road',city:'Jaipur',region:'Rajasthan',postalCode:'302001',country:'India'},items:[{id:'customer-test-shirt',quantity:1}],paymentMethod:'razorpay',termsAccepted:true};
+ const codAttempt=await request('/api/checkout/orders',{...input,paymentMethod:'cash_on_delivery'},customer,{'Idempotency-Key':randomUUID()});assert.equal(codAttempt.status,400);assert.equal(db.prepare('SELECT COUNT(*) n FROM orders').get().n,0);
  const idempotency=randomUUID();
- const placed=await request('/api/checkout/orders',input,customer,{'Idempotency-Key':idempotency});assert.equal(placed.status,201);const order=await placed.json();
+ const placed=await request('/api/checkout/orders',input,customer,{'Idempotency-Key':idempotency});assert.equal(placed.status,201);const order=await placed.json();assert.equal(order.paymentMethod,'razorpay');assert.equal(order.paymentStatus,'pending');assert.equal(order.gatewayOrderId,'order_SyntheticCustomer');
  const repeat=await request('/api/checkout/orders',input,customer,{'Idempotency-Key':idempotency});assert.equal(repeat.status,200);assert.equal((await repeat.json()).orderId,order.orderId);
  assert.equal(db.prepare('SELECT COUNT(*) n FROM orders').get().n,1);
+ const verification={orderId:order.orderId,trackingToken:order.trackingToken,razorpay_order_id:order.gatewayOrderId,razorpay_payment_id:'pay_SyntheticCustomer',razorpay_signature:createHmac('sha256','synthetic-secret').update(order.gatewayOrderId+'|pay_SyntheticCustomer').digest('hex')};
+ assert.equal((await request('/api/payments/verify',{...verification,razorpay_signature:'invalid'},customer)).status,400);
+ assert.equal((await request('/api/payments/verify',verification,customer)).status,200);
+ assert.equal(db.prepare('SELECT payment_status FROM orders').get().payment_status,'paid');
  const own=await (await request('/api/account/orders',null,customer)).json();assert.equal(own.orders.length,1);assert.equal(own.orders[0].id,order.orderId);assert.equal(own.orders[0].summary.items[0].name,'SYNTHETIC TEST SHIRT');
  assert.equal((await (await request('/api/account/orders',null,unrelated)).json()).orders.length,0);
  assert.equal((await request('/api/storefront/orders?id='+order.orderId,null,unrelated)).status,404,'other customers cannot read this order');
  assert.equal((await request('/api/storefront/orders?id='+order.orderId,null,customer)).status,200,'owner account can track without a guest token');
  assert.equal((await request('/api/storefront/orders/action',{orderId:order.orderId,status:'cancelled'},unrelated)).status,404);
  assert.equal((await request('/api/storefront/orders/action',{orderId:order.orderId,status:'cancelled'},customer)).status,200);
- assert.equal(db.prepare("SELECT stock FROM products WHERE id='customer-test-shirt'").get().stock,2,'customer cancellation restores stock');
+ assert.equal(db.prepare("SELECT stock FROM products WHERE id='customer-test-shirt'").get().stock,2,'customer cancellation restores stock');assert.equal(db.prepare('SELECT payment_status FROM orders').get().payment_status,'refund_required','paid cancellations require refund review');
  const admin=await request('/api/admin/login',{email:'admin@example.test',password:'synthetic-qa-password-more-than-24-characters'});assert.equal(admin.status,200);const adminCookie=admin.headers.get('set-cookie').split(';')[0];
  const release=JSON.parse(db.prepare("SELECT profile_json FROM commerce_listings WHERE product_id='customer-test-shirt'").get().profile_json);
  db.prepare("INSERT INTO products VALUES('preorder-test','SYNTHETIC PREORDER','clothing','T-Shirt','test.webp','Isolated test fixture',NULL,NULL,0,'[]',?)").run(new Date().toISOString());
@@ -88,7 +101,8 @@ try{
  const financeExpense=await request('/api/admin/operations/expenses',{date:'2026-11-11',category:'operating',amountPaise:10000,includedGstPaise:0,description:'Synthetic finance HTTP test',reference:'SYNTHETIC-HTTP-EXPENSE',confirmActual:true,requestId:randomUUID()},financeCookie);assert.equal(financeExpense.status,201);const expenseId=(await financeExpense.json()).id;
  assert.equal((await request('/api/admin/operations/expenses/'+expenseId+'/void',{expectedRevision:1,reason:'Synthetic HTTP correction'},financeCookie)).status,200,'finance role can void a mistaken expense without deleting its record');
  await request('/api/auth/logout',{},customer);assert.equal((await request('/api/auth/me',null,customer)).status,401,'logout revokes the stored session');
- console.log('Customer flow verified: mocked verification email → account activation → login → idempotent order → account-scoped history → cancellation → admin access. No real mail or payment was sent.');
+ console.log('Customer flow verified: mocked verification email → account activation → login → COD rejection → idempotent Razorpay order → verified mock capture → account-scoped history → cancellation → admin access. No real mail or payment was sent.');
 }finally{
  db?.close();child.kill('SIGTERM');if(child.exitCode===null)await new Promise(resolve=>child.once('exit',resolve));await rm(temporary,{recursive:true,force:true});
 }
+

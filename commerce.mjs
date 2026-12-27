@@ -136,9 +136,10 @@ export function storeReadiness(db, env = process.env) {
   if (!flag(env.FULFILMENT_APPROVED) || !flag(env.POLICIES_APPROVED)) blockers.push('Fulfilment and customer policies are not approved.');
   if (!env.RESEND_API_KEY || !env.MAIL_FROM || !env.APP_ORIGIN || !flag(env.NOTIFICATIONS_APPROVED)) blockers.push('Approved order confirmation email is not configured.');
   const gateway = gatewayReadiness(env);
-  const cod = flag(env.COD_APPROVED) && flag(env.FULFILMENT_APPROVED) && /^\d{6}(,\d{6})*$/.test(env.COD_PINCODES || '');
   const prepaid = /^\d{6}(,\d{6})*$/.test(env.SERVICEABLE_PINCODES || '');
-  const methods = [...(gateway.enabled && prepaid ? ['razorpay'] : []), ...(cod ? ['cash_on_delivery'] : [])];
+  // ASRYO accepts prepaid Razorpay checkouts only. Old COD environment values
+  // must never enable new COD orders; historical order handling stays intact.
+  const methods = gateway.enabled && prepaid ? ['razorpay'] : [];
   if (!methods.length) blockers.push('No approved, serviceable payment method is configured.');
   if (!/^\d+$/.test(env.SHIPPING_FEE_PAISE || '') || !/^\d+$/.test(env.SHIPPING_GST_BPS || '') || Number(env.SHIPPING_GST_BPS) > 10000) blockers.push('Shipping fee and GST treatment are not confirmed.');
   return {ready:blockers.length === 0, blockers, methods, paymentMode:gateway.mode};
@@ -179,7 +180,7 @@ export function quote(db, input, env = process.env, includePrivateCosts = false)
   const readiness = storeReadiness(db,env);
   if (!readiness.ready) fail(503,'Ordering is not open yet. Approved products, fulfilment, support and payment configuration are required.');
   const address = validateAddress(input);
-  const method = input.paymentMethod || 'cash_on_delivery';
+  const method = input.paymentMethod ?? 'razorpay';
   if (!readiness.methods.includes(method)) fail(400,'This payment method is not available.');
   const pincodes = (method === 'cash_on_delivery' ? env.COD_PINCODES : env.SERVICEABLE_PINCODES).split(',');
   if (!pincodes.includes(address.postalCode)) fail(400,'This payment method is not available for your PIN code.');
@@ -464,3 +465,4 @@ export async function deliverNotifications(db, env=process.env, fetcher=fetch) {
   }
   return {sent,pending:pending.length-sent};
 }
+

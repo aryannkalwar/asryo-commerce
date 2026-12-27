@@ -33,8 +33,8 @@ ASRYO storefront for Node.js 22.16 or later. It uses built-in SQLite and the pin
 
 - The storefront contains historical/inactive catalog records as well as ASRYO T-shirt design-preview products. The public streetwear homepage shows only the ASRYO concept collection; do not interpret old catalog records as confirmed stock.
 - Preview products start inactive and have no price or stock. Ordering remains closed until the operator adds confirmed catalog data and enables `STORE_READY`.
-- Checkout supports explicitly approved, serviceable COD and gated Razorpay. The provider remains disabled until approved credentials and verification are present.
-- A new COD order is recorded as confirmed with cash due on delivery. Stock is reserved immediately and restored if an unshipped order is cancelled in the admin dashboard.
+- New checkouts use gated Razorpay online payments only; stale COD approvals cannot enable new COD orders. The provider remains disabled until approved credentials and verification are present.
+- A new online order remains pending until its Razorpay payment is captured and verified by the server. Stock reservations and historical COD records are preserved.
 - Includes customer accounts, order tracking, a shopping assistant, and an authenticated admin dashboard at `/admin`.
 - Railway production and staging services are deployed with persistent volumes. Storefront app health checks and CI do not constitute a full commerce-readiness review.
 - The Shree Vasstram website is an external catalog reference. Its full catalog, images, descriptions, variants, or stock should not be copied and resold without supplier authorization and a current product export. This repository does not contain its product feed.
@@ -61,13 +61,15 @@ Set these in the hosting provider's environment settings; do not commit secrets 
 - `STORE_READY=true` alone cannot open ordering. Product release approvals, reviewed operational settings, approved payment/serviceability and confirmation email are also required. See the operations guide.
 - `OPENAI_API_KEY` is optional. Without it, the assistant stays in preview mode. If enabled, only the visitor's assistant question and active catalog facts are sent to OpenAI.
 
-## COD behavior
+## Razorpay online payments
 
-The server calculates order totals from its product records; the browser cannot set prices. It validates stock inside a SQLite write transaction, creates an order with cash due on delivery, and reserves stock immediately. Cancelling an unshipped order through admin restores its stock once. Marking an order delivered records cash as collected. Legacy payment-preview database fields are retained for compatibility. The new Razorpay endpoints remain gated and cannot label an order paid without verified capture.
+The server calculates totals from approved product records and reserves stock transactionally. New checkouts accept only Razorpay. Historical COD order records and their lifecycle remain supported. A missing payment method defaults to Razorpay; an explicit COD request is rejected, even if old COD environment values remain set.
+
+Configure test merchant keys and a webhook secret in isolated staging, verify captured payments and order notifications, then complete the independent live approval gates. No keys are committed. See [Razorpay setup](docs/RAZORPAY_SETUP.md) for deployment prerequisites and test coverage.
 
 ## Hosting and domain
 
-Use the existing Railway staging project and its attached persistent volume. Verify a COD order and order tracking on the staging hostname before considering production. `asryo.com` and `www.asryo.com` must not be pointed to a deployment until the catalog, business details, policies, and staging flow are ready. Preserve GoDaddy email DNS records when adjusting website records.
+Use the existing Railway staging project and its attached persistent volume. Verify a Razorpay test payment, capture/webhook handling and order tracking on the isolated staging hostname before considering production. `asryo.com` and `www.asryo.com` must not be pointed to a deployment until the catalog, business details, policies, and staging flow are ready. Preserve GoDaddy email DNS records when adjusting website records.
 
 ## Saved Fashion Studio and commerce handoff
 
@@ -82,3 +84,4 @@ Open `/design-studio` from `/business-os` after commerce admin sign-in or owner-
 - Existing Vercel Fashion OS/Blob designs are not automatically imported. This editor does not claim automatic AI image generation, designer team roles, courier integration or full cross-backend synchronization.
 
 Local development: `npm run dev` loads an optional local `.env` and accepts `--port`. Set `DATA_DIR` to a disposable private directory when testing. Never commit credentials or local databases.
+
