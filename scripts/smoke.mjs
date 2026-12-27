@@ -1,17 +1,29 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import sourceCatalog from '../data/catalog.json' with { type: 'json' };
+import {createHmac} from 'node:crypto';
 import {saveListing} from '../commerce.mjs';
 const approvedFixture={mode:'ready_stock',cancellationTerms:'Synthetic cancellation terms',refundTerms:'Synthetic refund terms',approved:true,specificationsVerified:true,imagesVerified:true,stockVerified:true,taxConfirmed:true,fabric:'Synthetic test garment',gsm:240,fit:'Synthetic fixture',sizeGuide:'Synthetic measurements',images:['/assets/asryo-speed-division-front.webp','/assets/asryo-speed-division-back.webp'],gstBps:0,deliveryMinDays:3,deliveryMaxDays:7,approvalReference:'SYNTHETIC TEST ONLY',expectedRevision:0};
 
 const project = fileURLToPath(new URL('..', import.meta.url));
 const dataDir = await mkdtemp(join(tmpdir(), 'asryo-smoke-'));
+const providerFixture=join(dataDir,'provider-fixture.mjs');
+await writeFile(providerFixture,`let count=0;
+globalThis.fetch=async(url,options)=>{
+ if(String(url)==='https://api.razorpay.com/v1/orders'){
+  const body=JSON.parse(options.body);
+  return Response.json({id:'order_Smoke'+(++count),amount:body.amount,currency:'INR'});
+ }
+ if(String(url)==='https://api.resend.com/emails')return Response.json({id:'synthetic-email'});
+ throw Error('Unexpected outbound request in smoke fixture');
+};`);
+
 const portProbe = createServer();
 await new Promise((resolve, reject) => portProbe.listen(0, '127.0.0.1', resolve).once('error', reject));
 const port = portProbe.address().port;
@@ -34,8 +46,8 @@ let child;
 let logs = '';
 let openDb;
 
-function startServer(storeReady) {
-  child = spawn(process.execPath, ['server.mjs'], {
+function startServer(storeReady,paymentsReady=false) {
+  child = spawn(process.execPath, ['--import',providerFixture,'server.mjs'], {
     cwd: project,
     env: {
       ...process.env, PORT: String(port), DATA_DIR: dataDir, NODE_ENV: 'test',
@@ -43,7 +55,8 @@ function startServer(storeReady) {
       RESEND_API_KEY: storeReady?'synthetic-email-key':'', MAIL_FROM: storeReady?'test@example.test':'',
       PUBLIC_BUSINESS_NAME:'Synthetic test store',PUBLIC_SUPPORT_EMAIL:'support@example.test',PUBLIC_SUPPORT_PHONE:'+919876543210',PUBLIC_RETURN_ADDRESS:'Synthetic address',
       FULFILMENT_APPROVED:'true',POLICIES_APPROVED:'true',NOTIFICATIONS_APPROVED:'true',COD_APPROVED:'true',COD_PINCODES:'302001',SHIPPING_FEE_PAISE:'0',SHIPPING_GST_BPS:'0',
-      RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '', RAZORPAY_WEBHOOK_SECRET: '',
+      PAYMENTS_MODE:paymentsReady?'test':'disabled',SERVICEABLE_PINCODES:'302001',
+      RAZORPAY_KEY_ID:paymentsReady?'rzp_test_synthetic':'',RAZORPAY_KEY_SECRET:paymentsReady?'synthetic-secret':'',RAZORPAY_WEBHOOK_SECRET:paymentsReady?'synthetic-webhook-secret':'',
       ADMIN_EMAIL: adminEmail, ADMIN_PASSWORD: adminPassword,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -133,7 +146,7 @@ try {
   assert.deepEqual(await health.json(), { ok: true });
   const readiness = await status.json();
   assert.equal(readiness.storeReady, false, 'store is closed by default');
-  assert.equal(readiness.paymentMethod, 'cash_on_delivery', 'COD is the only configured payment method');
+  assert.equal(readiness.paymentMethod,null,'a closed checkout advertises no active payment method');
   const products = (await catalog.json()).products;
   assert.equal(products.length,0,'unapproved archived records never enter the public selling catalogue');
   assert.equal(adminPage.status, 200, 'admin page loads');
@@ -219,9 +232,15 @@ try {
   assert.equal(preserved.description, 'Owner reviewed sample description', 'restart preserves owner copy');
   reopened.close();
 
+  const missingGateway=await (await fetch(base+'/api/status')).json();
+  assert.equal(missingGateway.storeReady,false,'stale COD approval cannot open checkout without Razorpay credentials');
+  assert.equal(missingGateway.paymentMethod,null);
+  const unavailable=await fetch(base+'/api/checkout/orders',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({items:[]})});
+  assert.equal(unavailable.status,503,'approved stock still requires the Razorpay gateway');
+  await stopServer();await startServer(true,true);
   const openStatus = await (await fetch(`${base}/api/status`)).json();
-  assert.equal(openStatus.storeReady, true, 'an approved COD store with reviewed products is ready without online payment credentials');
-  assert.equal(openStatus.paymentMethod, 'cash_on_delivery');
+  assert.equal(openStatus.storeReady,true,'reviewed products and synthetic Razorpay configuration open isolated test checkout');
+  assert.equal(openStatus.paymentMethod,'razorpay');
   const payload = {
     email: 'customer@example.test', phone: '+919876543210', termsAccepted:true,
     address: { name: 'Test Customer', line1: '1 Example Road', city: 'Jaipur', region: 'Rajasthan', postalCode: '302001', country: 'India' },
@@ -231,18 +250,18 @@ try {
     method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json', 'Idempotency-Key':crypto.randomUUID() }, body: JSON.stringify(payload),
   });
   const placed = await createOrder();
-  assert.equal(placed.status, 201, 'COD order can be placed without any online payment keys');
+  assert.equal(placed.status,201,'a Razorpay order is created with synthetic test merchant keys');
   const order = await placed.json();
-  assert.equal(order.paymentMethod, 'cash_on_delivery');
+  assert.equal(order.paymentMethod,'razorpay');
   assert.equal(order.amountPaise, 400);
   openDb = new DatabaseSync(join(dataDir, 'asryo.sqlite'));
   const stored = openDb.prepare('SELECT status,payment_status,payment_method,total_paise FROM orders WHERE id=?').get(order.orderId);
-  assert.deepEqual({ ...stored }, { status: 'confirmed', payment_status: 'due_on_delivery', payment_method: 'cash_on_delivery', total_paise: 400 });
+  assert.deepEqual({ ...stored }, {status:'pending_payment',payment_status:'pending',payment_method:'razorpay',total_paise:400});
   assert.equal(openDb.prepare('SELECT stock FROM products WHERE id=?').get(product.id).stock, 3, 'stock is reserved on order placement');
 
   const tracking = await fetch(`${base}/api/orders/track?id=${encodeURIComponent(order.orderId)}&token=${encodeURIComponent(order.trackingToken)}`);
   assert.equal(tracking.status, 200, 'private tracking link finds the new order');
-  assert.equal((await tracking.json()).order.paymentStatus, 'due_on_delivery', 'tracking reports cash due on delivery');
+  assert.equal((await tracking.json()).order.paymentStatus,'pending','tracking cannot report a payment before capture');
 
   const oversell = await fetch(`${base}/api/checkout/orders`, {
     method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json','Idempotency-Key':crypto.randomUUID() },
@@ -255,7 +274,7 @@ try {
     method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: adminEmail, password: adminPassword }),
   });
-  assert.equal(login.status, 200, 'admin can sign in to manage COD orders');
+  assert.equal(login.status, 200, 'admin can sign in to manage online orders');
   const cookie = login.headers.get('set-cookie')?.split(';')[0];
   assert(cookie, 'admin session cookie is issued');
   const studioHeaders={Origin:base,Cookie:cookie,'Content-Type':'application/json'};
@@ -317,7 +336,7 @@ try {
     method: 'PATCH', headers: { Origin: base, Cookie: cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ status: 'cancelled' }),
   });
-  assert.equal(cancelled.status, 200, 'admin can cancel an unshipped COD order');
+  assert.equal(cancelled.status, 200, 'admin can cancel an unpaid online order');
   assert.equal(openDb.prepare('SELECT stock FROM products WHERE id=?').get(product.id).stock, 5, 'cancelling restores reserved stock');
   const doubleCancel = await fetch(`${base}/api/admin/orders/${encodeURIComponent(order.orderId)}`, {
     method: 'PATCH', headers: { Origin: base, Cookie: cookie, 'Content-Type': 'application/json' },
@@ -326,6 +345,9 @@ try {
   assert.equal(doubleCancel.status, 400, 'repeated cancellation cannot restock twice');
   assert.equal(openDb.prepare('SELECT stock FROM products WHERE id=?').get(product.id).stock, 5);
   const nextOrder = await (await createOrder()).json();
+  const capture=JSON.stringify({event:'payment.captured',payload:{payment:{entity:{id:'pay_SmokeCapture',order_id:nextOrder.gatewayOrderId,status:'captured',currency:'INR',amount:nextOrder.amountPaise}}}});
+  const captured=await fetch(base+'/api/payments/webhook',{method:'POST',headers:{'Content-Type':'application/json','x-razorpay-event-id':'evt_smoke_capture','x-razorpay-signature':createHmac('sha256','synthetic-webhook-secret').update(capture).digest('hex')},body:capture});
+  assert.equal(captured.status,200,'a signed synthetic capture confirms payment before fulfilment');
   const updateStatus = status => fetch(`${base}/api/admin/orders/${nextOrder.orderId}`, {
     method:'PATCH', headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json'},
     body:JSON.stringify({status,carrier:'Synthetic courier',trackingNumber:'SYNTHETIC-1'})
@@ -341,7 +363,7 @@ try {
     assert.equal((await updateStatus(status)).status,400,'delivered order is final');
   }
   const delivered = openDb.prepare('SELECT status,payment_status FROM orders WHERE id=?').get(nextOrder.orderId);
-  assert.equal(delivered.payment_status,'collected','delivery records cash collection');
+  assert.equal(delivered.payment_status,'paid','delivery preserves the captured online payment');
   assert.equal(openDb.prepare('SELECT stock FROM products WHERE id=?').get(product.id).stock,3,'rejected transitions do not restock');
   assert.equal((await fetch(base+'/api/admin/inventory')).status,401,'inventory is private');
   const createSize=async(size)=>{
@@ -388,15 +410,16 @@ try {
   });
   assert.equal(assistant.status, 200, 'preview shopping assistant works without an AI key');
   assert.equal((await assistant.json()).mode, 'preview');
-  await stopServer();await startServer(true);
+  await stopServer();await startServer(true,true);
   const restoredStudio=await fetch(base+'/api/admin/designs/'+studioId,{headers:{Cookie:cookie}});
   assert.equal(restoredStudio.status,200,'saved project persists across process restart');
   assert.equal((await restoredStudio.json()).project.status,'approved');
   const restoredImport=await (await importStudio()).json();assert.equal(restoredImport.productId,firstImport.productId,'product linkage persists across restart');
-  console.log('ASRYO checks passed: closed-by-default readiness, storefront, catalog, security headers, origin checks, admin protection, disabled online-payment routes, COD ordering without payment credentials, order tracking, stock reservation, oversell rejection, cancellation restock, and assistant preview.');
+  console.log('ASRYO checks passed: closed-by-default readiness, storefront, catalog, security headers, origin checks, admin protection, disabled legacy payment routes, closure without merchant credentials, mocked Razorpay ordering and capture, order tracking, stock reservation, oversell rejection, cancellation restock, and assistant preview.');
 } finally {
   await stopServer();
   openDb?.close();
   await rm(dataDir, { recursive: true, force: true });
 }
+
 

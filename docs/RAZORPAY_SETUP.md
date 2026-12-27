@@ -33,7 +33,7 @@ Register the deployed backend's HTTPS `/api/payments/webhook` for `payment.captu
 
 ## Verification
 
-Run `node --test scripts/test-commerce.mjs scripts/test-operations.mjs` and `node scripts/test-customer-flow.mjs`. These use disposable SQLite databases and synthetic provider responses. They verify COD rejection, a default Razorpay quote, missing-configuration closure, duplicate requests, stock reservations, payment signatures/capture, webhook replay handling, cancellation/refund state and account access.
+Run `npm run check` for the complete suite, including 56 unit tests and the customer HTTP and smoke flows. Focused checks are `node --test scripts/test-commerce.mjs scripts/test-operations.mjs` and `node scripts/test-customer-flow.mjs`. These use disposable SQLite databases and synthetic provider responses. They verify COD rejection, a default Razorpay quote, missing-configuration closure, duplicate requests, stock reservations, payment signatures/capture, webhook replay handling, cancellation/refund state and account access.
 
 Passing these checks is not a merchant sandbox transaction or live-payment verification. Next: verified backend staging, securely configured test merchant, a real Razorpay sandbox checkout and webhook delivery, then review the live configuration before activation.
 
