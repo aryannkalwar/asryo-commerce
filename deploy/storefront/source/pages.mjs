@@ -3,6 +3,10 @@
 import { siteHeader, SITE_FOOTER, SITE_STYLE, NOTICE } from './site-frame.mjs';
 import { LOOKS, DROP } from './looks.mjs';
 
+// Owner-approved planning price. Orders remain closed until launch readiness is confirmed.
+export const DROP_PRICE = 799;
+const plannedPrice = `<p class="planned-price">Planned price · ₹${DROP_PRICE}</p>`;
+
 const STYLE = `*{box-sizing:border-box}body{font-size:17px;line-height:1.55}img{display:block;max-width:100%}main{--x:clamp(18px,3.4vw,52px);--gap:clamp(72px,10vw,170px);display:block}main p{margin:0 0 1em}main h1{margin:0 0 .35em}main h2{margin:0 0 .5em;font-size:clamp(28px,3.6vw,56px);line-height:1.04}
 .skip{position:absolute;left:-999px;background:#fff;padding:12px;z-index:9}.skip:focus{left:8px;top:8px}
 .act{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;background:#000;color:#fff;border:1px solid #000;font:600 16px/1.2 Archivo,Arial,sans-serif;text-decoration:none;cursor:pointer}.act:hover{background:none;color:#000}.act.quiet{background:none;color:#000}.act.quiet:hover{background:#000;color:#fff}
@@ -27,14 +31,14 @@ const SAVE = `(()=>{const b=document.querySelector('[data-save]');if(!b)return;c
 
 const design = d => shell(`/${d.id}.html`, `${d.name} | ASRYO`, `${d.line} An oversized ${d.colour.toLowerCase()} T-shirt design by ASRYO, in development.`, plain(d),
   `<div class="two" style="background:${d.ground}"><img src="${src(d.back)}" alt="${d.name}, back" fetchpriority="high"><img src="${src(d.front)}" alt="${d.name}, front" fetchpriority="high"></div>
-<section class="tell"><h1>${d.name}</h1><div><p>${d.story}</p><a class="act" href="/#early-access">Get early access</a>${d.save ? `<div><button class="act" type="button" data-save="${d.id}" aria-pressed="false">Save this design</button><a class="act quiet" href="/vote">Vote for it</a></div><p role="status"></p>` : ''}</div></section>
+<section class="tell"><h1>${d.name}</h1><div>${plannedPrice}<p>${d.story}</p><a class="act" href="/#early-access">Get early access</a>${d.save ? `<div><button class="act" type="button" data-save="${d.id}" aria-pressed="false">Save this design</button><a class="act quiet" href="/vote">Vote for it</a></div><p role="status"></p>` : ''}</div></section>
 <section class="detail"><div class="zoom"><img src="${src(d.back)}" loading="lazy" alt="Close view of the ${d.name} artwork" style="object-position:${d.close[0]};transform:scale(${d.close[1]});transform-origin:${d.close[0]}"></div><div><h2>How we plan to make it</h2>
 <dl class="facts"><dt>Colour</dt><dd>${d.colour}</dd><dt>Fit</dt><dd>Oversized, dropped shoulders</dd><dt>Fabric</dt><dd>To be confirmed after sample approval</dd><dt>Status</dt><dd>In development, not for sale yet</dd></dl><p class="small">These are plans, not promises. The pictures are design concepts, and we will publish the final fabric, sizes and price once real samples are approved.</p></div></section>
 <section class="others"><h2>The other five</h2><ul>${LOOKS.filter(o => o !== d).map(o => `<li><a href="/${o.id}.html"><img src="${src(o.back)}" loading="lazy" alt="${o.name}, back"><span class="name">${o.name}<small>${o.colour}</small></span></a></li>`).join('')}</ul></section>`, d.save ? SAVE : '');
 
 const SHOP = shell('/shop', 'Shop | ASRYO', 'Six oversized T-shirt designs by ASRYO. The first drop is in development and orders are not open yet.', plain(LOOKS[0]),
-  `<section class="top"><h1>Drop 001 — Coming Soon</h1><p>${DROP} Explore the six designs shaping our first release.</p><a class="act" href="/#early-access">Get early access</a></section>
-<ul class="wall">${LOOKS.map((d, i) => `<li><a href="/${d.id}.html"><span class="pic"><img src="${src(d.back)}" alt="${d.name}, back"${i > 2 ? ' loading="lazy"' : ''}><img src="${src(d.front)}" alt="" loading="lazy"></span><span class="name">${d.name}<small>${d.colour}</small></span></a></li>`).join('')}</ul>
+  `<section class="top"><h1>Drop 001 — Coming Soon</h1><p>${DROP} Explore the six designs shaping our first release.</p><p class="small">Planned price: ₹${DROP_PRICE} per T-shirt. Final pricing will follow sample approval and production costing.</p><a class="act" href="/#early-access">Get early access</a></section>
+<ul class="wall">${LOOKS.map((d, i) => `<li><a href="/${d.id}.html"><span class="pic"><img src="${src(d.back)}" alt="${d.name}, back"${i > 2 ? ' loading="lazy"' : ''}><img src="${src(d.front)}" alt="" loading="lazy"></span><span class="name">${d.name}<small>${d.colour}</small><small>Planned price · ₹${DROP_PRICE}</small></span></a></li>`).join('')}</ul>
 <div class="end"><a class="act" href="/vote">Vote for a design</a><a class="act quiet" href="/design-archive.html">Design archive</a></div>`);
 
 const LOOKBOOK = shell('/experience', 'Lookbook | ASRYO', 'The ASRYO lookbook: six oversized T-shirt designs, front and back.', plain(LOOKS[1]),
@@ -48,7 +52,7 @@ const ABOUT = shell('/about.html', 'About ASRYO | Independent Indian streetwear'
 <div class="two" style="background:${summit.ground}"><img src="${src(summit.back)}" alt="${summit.name}, back"><img src="${src(summit.front)}" alt="${summit.name}, front"></div>
 <section class="story"><h2>What we make</h2><p>Wide, dropped-shoulder T-shirts in heavy cotton. Mountains, moons, race cars, a serpent: each design gets its own world, and we would rather make a few well than many quickly.</p>
 <h2>Where we are</h2><p>${DROP} Final fabric details will follow sample approval. We will check the stitching, shrinkage and print on real shirts before anything goes on sale.</p>
-<h2>What you see here</h2><p>The pictures on this site are design concepts, not photos of finished clothes. We will replace them with real photographs when we have real samples, and publish prices, sizes and delivery times at the same time.</p></section>
+<h2>What you see here</h2><p>The pictures on this site are design concepts, not photos of finished clothes. We will replace them with real photographs when we have real samples, and publish final prices, sizes and delivery times at the same time.</p></section>
 <div class="end"><a class="act" href="/shop">See the six designs</a><a class="act quiet" href="/contact">Contact</a></div>`);
 
 const PAGES = new Map([['/experience', LOOKBOOK], ['/about.html', ABOUT], ...LOOKS.map(d => [`/${d.id}.html`, design(d)])]);
