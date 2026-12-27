@@ -24,12 +24,12 @@ The review Worker has **no bindings**. Signup controls are disabled and every wr
 
 ## Production release
 
-Production and main remain unchanged. Follow the owner's standing instruction to obtain approval before production deployment.
+Production was published on 27 December 2026 under the owner's existing approval. See `DEPLOYMENT_STATUS.md` for version, checks and rollback. The procedure below records this release.
 
 1. Re-read the live deployment; stop if version 55 is no longer at 100%.
 2. Recover **version 55**, not latest, through `/accounts/{account_id}/workers/workers/asryo-public-storefront/versions/485e3e99-5085-4a23-a4e5-74edb8895d1a?include=modules`; verify all 47 module hashes against `baseline-v55.json`.
 3. Preserve every original module; replace only the matching files in `source/` and add the new source modules. Keep `release-entry.mjs` as the entrypoint. No legacy source or artwork should be reconstructed from the Node repository.
-4. Preserve the production `ASRYO_HD_ASSETS` assets collection, `ARCHIVE_IMAGES` KV namespace and `FEEDBACK` D1 binding. Version 56 lacks the assets binding, so **do not inherit blindly from latest**. `keep_assets` alone is not proof that version 55's assets survived. Resolve asset retention, upload a non-deployed version and inspect its bindings/assets before switching traffic. Stop on any missing binding or asset.
+4. Preserve `ASRYO_HD_ASSETS`, `ARCHIVE_IMAGES` and `FEEDBACK`. Use `assets-manifest.json`, rebuilt from the 40 original images recovered from the saved master backup and byte-verified against the live site. Submit it to assets-upload-session and attach the returned completion token with the original asset configuration. Version 56 lacks assets, so do not inherit blindly from latest or rely on `keep_assets`. Inspect the uploaded version's bindings and assets before switching traffic.
 5. Apply `schema.sql` to the existing FEEDBACK database only after approval. It creates separate tables and does not alter design votes or commerce records. Check that the production schema matches the tested migration. Do not submit a real person's email to test.
 6. Verify the uploaded version and representative assets, then deploy with an annotation linking the reviewed commit. Check homepage, all six designs, support/policies, signup status and mobile layout. Orders must remain closed.
 7. Rollback: direct traffic back to version 55. The additive interest tables may stay in place; retain any genuine signups and never reset or delete them to roll back presentation changes.
