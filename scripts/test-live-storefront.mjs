@@ -108,3 +108,14 @@ test('expired confirmation and provider failure never activate interest or claim
   assert.equal(e.FEEDBACK.sqlite.prepare('SELECT COUNT(*) AS n FROM storefront_verified_interest').get().n,0);
   assert.equal(e.FEEDBACK.sqlite.prepare("SELECT COUNT(*) AS n FROM storefront_interest_verifications WHERE email='another@example.invalid'").get().n,0);
 });
+
+test('approved planning price appears on six designs and shop while orders remain closed',async()=>{
+  const shop=await(await handler.fetch(new Request('https://asryo.com/shop'),{},{})).text();
+  assert.equal((shop.match(/Planned price · ₹799/g)||[]).length,6);
+  assert.match(shop,/Final pricing will follow sample approval and production costing/);
+  for(const path of ['/shop',...LOOKS.map(d=>`/${d.id}.html`)]){
+    const page=await(await handler.fetch(new Request('https://asryo.com'+path),{},{})).text();
+    assert.match(page,/Planned price.*₹799/);assert.match(page,/Orders are not open yet/);
+    assert.doesNotMatch(page,/Add to cart|Buy now|₹699|₹899|itemprop="price"|"@type":"Offer"/i);
+  }
+});
