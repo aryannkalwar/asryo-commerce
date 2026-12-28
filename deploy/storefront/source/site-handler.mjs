@@ -11,8 +11,9 @@ import { isPage, framePage, hideInterestForm } from './page-frame.mjs';
 import { ownPage, calmVote, calmPolicies } from './pages.mjs';
 import { redrawFirstTen } from './first-ten.mjs';
 import { plainWording, reword } from './wording.mjs';
+import { optimiseHead, sitemapResponse } from './seo.mjs';
 
-export const RELEASE_ID = 'prelaunch-improvements-20261227';
+export const RELEASE_ID = 'seo-improvements-20261228';
 
 const VERCEL = 'https://asryo-vercel-storefront.vercel.app';
 const ARCHIVE_IMAGE = /^\/assets\/(asryo-(?:archive-[a-z0-9-]+|ten-[a-z-]+|rail-[a-z0-9-]+|raven-hoodie-concept|raven-lace-hoodie-concept)\.webp|archivo-wdth-v1\.woff2)$/;
@@ -39,17 +40,18 @@ export function makeHandler(inner) {
       if (u.hostname === 'asryo.com') { const interest = await interestAPI(req, env); if (interest) return interest; }
       if (u.hostname === 'asryo.com' && ['GET', 'HEAD'].includes(req.method)) {
         const path = u.pathname.replace(/\/$/, '') || '/';
+        if (path === '/sitemap.xml') return sitemapResponse(req);
         if (path === '/verify-email.html') { const response = html(verificationPage(pageShell), req); response.headers.set('referrer-policy', 'no-referrer'); response.headers.set('x-robots-tag', 'noindex, nofollow'); return response; }
         if (path === '/unsubscribe.html') { const response = html(withdrawalPage(pageShell), req); response.headers.set('referrer-policy', 'no-referrer'); response.headers.set('x-robots-tag', 'noindex, nofollow'); return response; }
         if (path === '/preorders.html') return html(pageShell(path, {title:'Early access',h1:'Drop 001 starts here.',description:'Register non-binding ASRYO launch interest.',head:`<style>${INTEREST_STYLE}</style>`}, INTEREST_FORM + `<script>${INTEREST_SCRIPT}</script>`), req);
         const own = ownPage(u.pathname.replace(/\/$/, '') || '/', env);
-        if (own) return html(own, req);
+        if (own) return html(optimiseHead(own, path), req);
       }
       if (u.hostname === 'asryo.com') { const res = await commerce(req, env); if (res) return reword(res); }
       if (u.hostname === 'asryo.com' && ['GET', 'HEAD'].includes(req.method)) {
         const at = u.pathname.replace(/\/$/, '') || '/';
         const page = at === '/' ? HOME : renderPolicy(at);
-        if (page) return html(page, req);
+        if (page) return html(optimiseHead(page, at), req);
       }
       const path = u.pathname.replace(/\/$/, '') || '/';
       if (u.hostname === 'asryo.com' && ['GET', 'HEAD'].includes(req.method)) {
