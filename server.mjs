@@ -183,9 +183,19 @@ function rateLimit(req, res, key, limit, windowMs) {
 }
 
 function cookies(req) {
-  return Object.fromEntries(String(req.headers.cookie || '').split(';').map(part => part.trim()).filter(Boolean).map(part => {
-    const i = part.indexOf('='); return [part.slice(0, i), decodeURIComponent(part.slice(i + 1))];
-  }));
+  const result = Object.create(null);
+  const seen = new Set();
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i < 1) continue;
+    const name = part.slice(0, i).trim();
+    if (!name) continue;
+    if (seen.has(name)) { delete result[name]; continue; }
+    seen.add(name);
+    try { result[name] = decodeURIComponent(part.slice(i + 1).trim()); }
+    catch { /* Invalid cookie data is ignored; authentication fails closed. */ }
+  }
+  return result;
 }
 
 function cookie(res, name, value, maxAge) {
@@ -448,6 +458,7 @@ async function handle(req, res) {
     }
 
     if (req.method === 'POST' && path === '/api/auth/register') {
+      if (!storeReadiness(db).ready) return json(res, 403, { error: 'Customer registration opens with the store.' });
       const input = await jsonBody(req, 12 * 1024);
       const email = String(input.email || '').trim().toLowerCase();
       const password = String(input.password || '');
