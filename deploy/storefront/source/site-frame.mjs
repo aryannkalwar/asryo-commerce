@@ -2,11 +2,11 @@
 // Measurement instructions only. Final garment sizes remain unpublished until sample approval.
 export const SIZE_GUIDE = true;
 export const NOTICE = '<div class="announcement" role="status">Drop 001 is in development. Orders are not open yet.</div>';
-const BRAND = '<a class="brand" href="/" aria-label="ASRYO home"><img src="/assets/asryo-black-monogram.webp" width="34" height="34" alt="">ASRYO</a>';
+const BRAND = '<a class="brand" href="/" aria-label="ASRYO home"><img src="/assets/asryo-black-monogram.webp" width="34" height="34" alt="ASRYO monogram">ASRYO</a>';
 const NAV = '<a href="/shop">Collection</a><a href="/#story">Story</a><a href="/#fit">Fit Guide</a><a href="/contact">Contact</a>';
 // Order tracking returns to the footer when ordering opens; /track.html itself stays reachable.
 const FOOT = [
-  ['Explore', '<a href="/shop">Shop</a><a href="/experience">Lookbook</a><a href="/design-archive.html">Design archive</a><a href="/vote">Vote</a>'],
+  ['Explore', '<a href="/shop">Shop</a><a href="/experience">Lookbook</a><a href="/design-archive.html">Design archive</a><a href="/vote">Vote</a><a href="/journal">Journal</a>'],
   ['Help', (SIZE_GUIDE ? '<a href="/#fit">Fit guide</a>' : '') + '<a href="/contact">Contact</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a>'],
   ['ASRYO', '<a href="/about.html">About</a><a href="/wishlist">Saved designs</a><a href="/account">Account</a><a href="/cart">Bag</a><a href="/policies.html">Policies</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'],
 ];
@@ -45,3 +45,4 @@ const THEME = `body{margin:0!important;background:#f7f7f5!important;color:#000}b
   + `main article h1{font-size:clamp(34px,3.6vw,54px)!important}main :is(a,button,dt,strong,span,small){text-transform:none!important;letter-spacing:0!important}main :is(h1,h2) *{letter-spacing:inherit!important}main .notice,main .release{background:#ebebe8!important;border:0!important}body.or-site,.or-root{--or-paper:#f7f7f5;background:#f7f7f5}`
   + `body :is(.eyebrow,.kicker,.or-kicker,.ex-kicker){font-size:14px!important;font-weight:500!important;letter-spacing:0!important;color:#6a6a67}`;
 export const SITE_STYLE = FONT + PARTS + THEME;
+

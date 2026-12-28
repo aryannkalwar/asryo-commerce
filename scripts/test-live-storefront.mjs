@@ -142,9 +142,9 @@ test('XML sitemap lists public canonical routes, never customer or token URLs, a
   const req=new Request('https://asryo.com/sitemap.xml');
   const response=await handler.fetch(req,{},{}); assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/xml/);
   const xml=await response.text(),urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-  assert.equal(urls.length,new Set(urls).size);assert.equal(urls.length,14);
+  assert.equal(urls.length,new Set(urls).size);assert.equal(urls.length,17);
   for(const d of LOOKS)assert.ok(urls.includes('https://asryo.com/'+d.id+'.html'));
-  for(const path of ['/founder','/shop','/design-archive.html','/vote','/contact'])assert.ok(urls.includes('https://asryo.com'+path));
+  for(const path of ['/founder','/shop','/design-archive.html','/vote','/contact','/journal','/journal/oversized-t-shirt-fit','/journal/style-graphic-t-shirts'])assert.ok(urls.includes('https://asryo.com'+path));
   assert.doesNotMatch(xml,/checkout|account|unsubscribe|verify-email|\/api\//);
   const head=await handler.fetch(new Request(req.url,{method:'HEAD'}),{},{});assert.equal(await head.text(),'');assert.equal(head.headers.get('content-type'),response.headers.get('content-type'));
 });
@@ -172,4 +172,20 @@ test('only the canonical public archive overrides legacy noindex; GET and HEAD a
 test('founder page uses verifiable collection and brand context, not sales or manufactured claims',async()=>{
   const body=await(await handler.fetch(new Request('https://asryo.com/founder'),{},{})).text();
   assert.match(body,/Building ASRYO/);assert.match(body,/Horizon Edition, Cosmic Edition, Summit Edition/);assert.match(body,/pre-launch development stage/);assert.match(body,/\/design-archive\.html/);assert.match(body,/\/contact/);assert.doesNotMatch(body,/Buy now|Add to cart|"@type":"Offer"/i);
+});
+
+
+test('journal articles are linked and indexable, with Article schema and honest prelaunch text',async()=>{
+ for(const path of ['/journal','/journal/oversized-t-shirt-fit','/journal/style-graphic-t-shirts']){
+  const r=await handler.fetch(new Request('https://asryo.com'+path),{},{});assert.equal(r.status,200);
+  const h=await r.text();assert.match(h,/Orders are not open yet/);assert.ok(h.includes('rel="canonical" href="https://asryo.com'+path+'"'));
+  assert.match(h,path==='/journal'?/"@type":"CollectionPage"/:/"@type":"Article"/);
+  assert.doesNotMatch(h,/"@type":"Offer"|Buy now|Add to cart/i);
+ }
+ const home=await(await handler.fetch(new Request('https://asryo.com/'),{},{})).text();assert.match(home,/href="\/journal"/);
+});
+test('contact and shop SEO content remains factual; gallery art has descriptive alts',async()=>{
+ const contact=await(await handler.fetch(new Request('https://asryo.com/contact'),{},{})).text();assert.match(contact,/"@type":"ContactPage"/);assert.match(contact,/Business and design enquiries/);
+ const shop=await(await handler.fetch(new Request('https://asryo.com/shop'),{},{})).text();assert.doesNotMatch(shop,/<img[^>]*alt=""/);assert.match(shop,/Explore the collection/);
+ for(const d of LOOKS){const h=await(await handler.fetch(new Request('https://asryo.com/'+d.id+'.html'),{},{})).text();assert.match(h,/Art direction/);assert.match(h,/Styling notes/);}
 });
