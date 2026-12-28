@@ -13,7 +13,7 @@ import { redrawFirstTen } from './first-ten.mjs';
 import { plainWording, reword } from './wording.mjs';
 import { optimiseHead, sitemapResponse } from './seo.mjs';
 
-export const RELEASE_ID = 'seo-improvements-20261228';
+export const RELEASE_ID = 'seo-archive-founder-20261228';
 
 const VERCEL = 'https://asryo-vercel-storefront.vercel.app';
 const ARCHIVE_IMAGE = /^\/assets\/(asryo-(?:archive-[a-z0-9-]+|ten-[a-z-]+|rail-[a-z0-9-]+|raven-hoodie-concept|raven-lace-hoodie-concept)\.webp|archivo-wdth-v1\.woff2)$/;
@@ -61,6 +61,13 @@ export function makeHandler(inner) {
       const res = await inner.fetch(req, env, ctx);
       const type = res.headers.get('content-type') ?? '';
       const isHtml = type.includes('text/html');
+      // The public canonical archive is explicitly indexable; leave every other legacy response untouched.
+      const publicArchive = u.hostname === 'asryo.com' && u.pathname === '/design-archive.html' && res.status === 200 && isHtml;
+      if (publicArchive && req.method === 'HEAD') {
+        const headers = new Headers(res.headers);
+        headers.set('x-robots-tag', 'index, follow, max-image-preview:large');
+        return new Response(null, { status: res.status, statusText: res.statusText, headers });
+      }
       if (u.hostname !== 'asryo.com' || req.method !== 'GET' || !res.ok || !(isHtml || type.includes('javascript'))) return res;
       const steps = [];
       if (isHtml && FRAMED_PATHS.has(path)) steps.push(html => frameHtml(html, path));
@@ -71,8 +78,10 @@ export function makeHandler(inner) {
       if (env?.ARCHIVE_IMAGES) steps.push(localImages);
       if (env?.ARCHIVE_IMAGES && path === '/design-archive.html') steps.push(redrawFirstTen);
       steps.push(plainWording);
+      if (publicArchive) steps.push(text => optimiseHead(text, path));
       const text = await res.text();
       const headers = new Headers(res.headers);
+      if (publicArchive) headers.set('x-robots-tag', 'index, follow, max-image-preview:large');
       for (const k of ['content-length', 'content-encoding', 'etag', 'last-modified']) headers.delete(k);
       return new Response(steps.reduce((t, step) => step(t), text), { status: res.status, statusText: res.statusText, headers });
     },
