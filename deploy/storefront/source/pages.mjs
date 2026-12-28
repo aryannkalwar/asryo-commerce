@@ -51,11 +51,14 @@ const ABOUT = shell('/about.html', 'About ASRYO | Independent Indian streetwear'
   `<section class="top"><h1>One strong idea at a time</h1><p>ASRYO is an independent Indian streetwear label. We start with an oversized shirt, leave the front quiet, and give the back to a single idea.</p></section>
 <div class="two" style="background:${summit.ground}"><img src="${src(summit.back)}" alt="${summit.name}, back"><img src="${src(summit.front)}" alt="${summit.name}, front"></div>
 <section class="story"><h2>What we make</h2><p>Wide, dropped-shoulder T-shirts in heavy cotton. Mountains, moons, race cars, a serpent: each design gets its own world, and we would rather make a few well than many quickly.</p>
+<h2>Founder</h2><p>ASRYO was founded by <a href="/founder">Aryan Jaiswal</a>.</p>
 <h2>Where we are</h2><p>${DROP} Final fabric details will follow sample approval. We will check the stitching, shrinkage and print on real shirts before anything goes on sale.</p>
 <h2>What you see here</h2><p>The pictures on this site are design concepts, not photos of finished clothes. We will replace them with real photographs when we have real samples, and publish final prices, sizes and delivery times at the same time.</p></section>
 <div class="end"><a class="act" href="/shop">See the six designs</a><a class="act quiet" href="/contact">Contact</a></div>`);
 
-const PAGES = new Map([['/experience', LOOKBOOK], ['/about.html', ABOUT], ...LOOKS.map(d => [`/${d.id}.html`, design(d)])]);
+const FOUNDER = shell('/founder', 'Aryan Jaiswal | Founder of ASRYO', 'Meet Aryan Jaiswal, founder of ASRYO.', plain(summit),
+  `<section class="top"><h1>Aryan Jaiswal</h1><p>Founder of ASRYO, an independent Indian streetwear label developing its first collection, Drop 001.</p><p>ASRYO focuses on original graphic ideas, oversized silhouettes and physical sample validation before launch.</p><a class="act" href="/about.html">About ASRYO</a></section><div class="end"><a class="act quiet" href="/shop">Explore Drop 001</a><a class="act quiet" href="https://www.linkedin.com/company/asryo/">ASRYO on LinkedIn</a></div>`);
+const PAGES = new Map([['/founder', FOUNDER], ['/experience', LOOKBOOK], ['/about.html', ABOUT], ...LOOKS.map(d => [`/${d.id}.html`, design(d)])]);
 export const ownPage = (path, env) => path === '/shop' ? (String(env?.STORE_OPEN).toLowerCase() === 'true' ? null : SHOP) : PAGES.get(path) ?? null;
 
 // The vote keeps its form, script and privacy details; only the words around them get shorter.
