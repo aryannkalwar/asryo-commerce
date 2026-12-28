@@ -9,12 +9,66 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&
 
 // Each block: ['p', text] | ['h2', text] | ['p-html', trusted html built here]
 export const PAGES = {
+  '/journal': {
+    title: 'Streetwear Journal', h1: 'ASRYO Journal',
+    description: 'Practical guides to oversized T-shirt fit, graphic styling and design development from ASRYO.',
+    eyebrow: 'ASRYO / Journal',
+    blocks: [
+      ['p', 'Streetwear starts with the way a garment looks, feels and fits. Our journal shares practical ideas for choosing proportions, combining graphic pieces with everyday staples and understanding the work behind a collection.'],
+      ['h2', 'Fit and proportions'],
+      ['p-html', '<a href="/journal/oversized-t-shirt-fit">How to choose an oversized T-shirt fit</a> — measure a favourite shirt, understand dropped shoulders and find a silhouette that suits your style.'],
+      ['h2', 'Styling and colour'],
+      ['p-html', '<a href="/journal/style-graphic-t-shirts">How to style graphic T-shirts</a> — work with back prints, colour and layers without making an outfit feel crowded.'],
+      ['h2', 'From design to garment'],
+      ['p-html', 'Explore the <a href="/shop">Drop 001 concepts</a> alongside these guides. Our collection is still in development, and the guides are general advice rather than specifications for products not yet approved.'],
+    ],
+  },
+  '/journal/oversized-t-shirt-fit': {
+    title: 'How to Choose an Oversized T-Shirt Fit', h1: 'How to choose an oversized T-shirt fit',
+    description: 'Learn to measure a favourite T-shirt, understand dropped shoulders and choose a balanced oversized fit before buying streetwear.',
+    eyebrow: 'ASRYO / Fit guide',
+    blocks: [
+      ['p', 'An oversized T-shirt is designed with extra room, not simply chosen in a larger size. A good silhouette allows fabric to fall naturally around the shoulders and torso. The aim is a deliberate shape rather than a shirt that constantly needs adjusting.'],
+      ['h2', 'Start with a shirt you already wear'],
+      ['p', 'Lay a favourite T-shirt flat on a table without stretching it. Measure across the chest from one underarm to the other, then measure from the high point at the shoulder down to the bottom hem. Record the sleeve length from its shoulder seam to the end. Compare flat garment measurements with flat garment measurements; do not compare a half-chest width directly with a body circumference.'],
+      ['h2', 'Understand the shoulder and sleeve'],
+      ['p', 'A dropped shoulder seam sits farther down the upper arm than a conventional shoulder seam. This makes the sleeve look broader and changes the overall proportion. Check where the sleeve ends when your arm hangs naturally, and consider whether you prefer a generous sleeve or a cleaner, closer shape.'],
+      ['h2', 'Balance the hem and trousers'],
+      ['p', 'A longer shirt can work well with straight-leg trousers, while a shorter boxy silhouette may pair with wide-leg denim. Use the mirror from the front and side: a shirt that looks balanced from the front may feel noticeably longer at the back or bunch up around the waist. Try sitting and moving before deciding.'],
+      ['h2', 'Consider fabric behaviour'],
+      ['p', 'Fabric weight alone does not determine fit. Knit structure, finishing, drape and shrinkage also affect how a garment hangs. Check a brand’s published measurements and care guidance for the specific garment rather than relying on size labels alone.'],
+      ['p-html', 'The <a href="/#fit">ASRYO fit guide</a> offers measurement instructions. Our <a href="/shop">Drop 001</a> designs are previews; we will publish final garment measurements after sample approval. Read next: <a href="/journal/style-graphic-t-shirts">How to style graphic T-shirts</a>.'],
+    ],
+  },
+  '/journal/style-graphic-t-shirts': {
+    title: 'How to Style Graphic T-Shirts', h1: 'How to style graphic T-shirts',
+    description: 'Build balanced streetwear outfits using graphic T-shirts, simple colour palettes, proportions and intentional layers.',
+    eyebrow: 'ASRYO / Styling guide',
+    blocks: [
+      ['p', 'A graphic T-shirt can be the main visual element of an outfit. Rather than matching every colour in the artwork, choose one or two simple elements around it and let the print have room to stand out.'],
+      ['h2', 'Choose a visual focal point'],
+      ['p', 'A large back graphic creates impact from behind, while a quiet front can work with an open jacket or overshirt. If a print is especially busy, use unprinted trousers and simple shoes. For a small chest emblem, textured denim or a layered outfit can provide contrast without competing for attention.'],
+      ['h2', 'Work with a limited palette'],
+      ['p', 'White and off-white shirts usually offer a neutral starting point. A red shirt can be balanced with black, charcoal or dark denim. When a graphic combines several colours, repeat at most one accent in a cap or accessory if you want the outfit to feel connected. The colours do not need to match exactly.'],
+      ['h2', 'Pay attention to silhouette'],
+      ['p', 'An oversized top adds volume through the upper body. Pairing it with straight or tapered trousers produces a different shape from a full wide-leg look. Neither is inherently better; decide whether you want the outfit to feel relaxed, compact or deliberately broad. Keep sleeve and hem lengths in mind when layering.'],
+      ['h2', 'Leave room for the artwork'],
+      ['p', 'When the artwork is placed across the back, a closed jacket will hide it. Choose a lightweight open layer if the front matters more, or wear the T-shirt on its own when you want the back print to be visible. Accessories can remain understated so the graphic remains the focus.'],
+      ['p-html', 'Explore different visual directions in our <a href="/experience">lookbook</a>: the <a href="/cosmic-edition.html">Cosmic Edition</a> concept uses black and blue on white, while <a href="/shadowbound.html">Shadowbound</a> uses violet and blue on black. These are artwork concepts, not finished garments. Read our <a href="/journal/oversized-t-shirt-fit">oversized fit guide</a> for choosing proportions.'],
+    ],
+  },
   '/contact': {
     title: 'Contact ASRYO', h1: 'Contact ASRYO.',
     description: 'How to reach ASRYO while the first collection is in preview.',
     blocks: [
       ['p-html', 'Questions about ASRYO or Drop 001? Email <a href="mailto:support@asryo.com">support@asryo.com</a>.'],
-      ['p', 'For help, include the design name or page link. Please never email card details, passwords or OTPs.'],
+      ['h2', 'Collection and sizing enquiries'],
+      ['p-html', 'Drop 001 is currently a design preview. If you have a question about a particular concept, include its name and a link from the <a href="/shop">collection</a>. For fit questions, tell us what information you need; the <a href="/#fit">fit guide</a> explains how to measure a shirt while final sizes are being confirmed.'],
+      ['h2', 'Business and design enquiries'],
+      ['p', 'For sourcing, sampling, manufacturing or collaboration enquiries, include your business name, the service you offer and a brief summary of your proposal. This helps us understand your request without unnecessary personal information.'],
+      ['h2', 'Launch updates and privacy'],
+      ['p-html', 'Register for <a href="/#early-access">early access</a> if you want launch news. This is optional and is not an order or paid reservation. For a privacy or withdrawal question, see the <a href="/privacy">privacy information</a> or contact the same support address.'],
+      ['p', 'For help, include the design name or page link. Please never email card details, passwords or OTPs. We have not announced a launch date or guaranteed delivery timeframe.'] ,
     ],
   },
   '/shipping-policy': {
@@ -120,3 +174,4 @@ export function pageShell(path, { title, h1, description, eyebrow = 'ASRYO / The
     + SITE_FOOTER
     + '</body></html>';
 }
+

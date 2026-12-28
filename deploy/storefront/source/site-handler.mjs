@@ -13,7 +13,7 @@ import { redrawFirstTen } from './first-ten.mjs';
 import { plainWording, reword } from './wording.mjs';
 import { optimiseHead, sitemapResponse } from './seo.mjs';
 
-export const RELEASE_ID = 'seo-archive-founder-20261228';
+export const RELEASE_ID = 'seo-content-journal-20261228';
 
 const VERCEL = 'https://asryo-vercel-storefront.vercel.app';
 const ARCHIVE_IMAGE = /^\/assets\/(asryo-(?:archive-[a-z0-9-]+|ten-[a-z-]+|rail-[a-z0-9-]+|raven-hoodie-concept|raven-lace-hoodie-concept)\.webp|archivo-wdth-v1\.woff2)$/;
@@ -78,7 +78,7 @@ export function makeHandler(inner) {
       if (env?.ARCHIVE_IMAGES) steps.push(localImages);
       if (env?.ARCHIVE_IMAGES && path === '/design-archive.html') steps.push(redrawFirstTen);
       steps.push(plainWording);
-      if (publicArchive) steps.push(text => optimiseHead(text, path));
+      if (publicArchive || (isHtml && path === '/vote')) steps.push(text => optimiseHead(text, path));
       const text = await res.text();
       const headers = new Headers(res.headers);
       if (publicArchive) headers.set('x-robots-tag', 'index, follow, max-image-preview:large');
@@ -87,5 +87,6 @@ export function makeHandler(inner) {
     },
   };
 }
+
 
 
