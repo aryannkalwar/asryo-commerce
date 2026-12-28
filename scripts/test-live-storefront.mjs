@@ -119,3 +119,37 @@ test('approved planning price appears on six designs and shop while orders remai
     assert.doesNotMatch(page,/Add to cart|Buy now|₹699|₹899|itemprop="price"|"@type":"Offer"/i);
   }
 });
+
+test('SEO metadata is unique, canonical and honest on the homepage, founder and six concepts', async()=>{
+  const paths=['/','/shop','/experience','/about.html','/founder',...LOOKS.map(d=>'/'+d.id+'.html')];
+  const titles=new Set();
+  for (const path of paths){
+    const res=await handler.fetch(new Request('https://asryo.com'+path),{},{});
+    assert.equal(res.status,200,path);
+    const body=await res.text(),head=body.match(/<head>([\s\S]*?)<\/head>/)[1];
+    const title=head.match(/<title>([^<]+)<\/title>/)[1];assert.ok(!titles.has(title));titles.add(title);
+    assert.equal((head.match(/name="description"/g)||[]).length,1);
+    assert.equal((head.match(/property="og:title"/g)||[]).length,1);
+    assert.match(head,/name="twitter:card" content="summary_large_image"/);
+    assert.ok(head.includes('rel="canonical" href="https://asryo.com'+path+'"'));
+    const ld=[...head.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
+    assert.equal(ld.length,1);assert.doesNotMatch(JSON.stringify(ld),/"@type":"Offer"|aggregateRating|priceCurrency/);
+    if(path==='/')assert.match(head,/google-site-verification/);
+    if(path==='/founder')assert.match(body,/Founder of ASRYO/);
+  }
+});
+test('XML sitemap lists public canonical routes, never customer or token URLs, and supports HEAD',async()=>{
+  const req=new Request('https://asryo.com/sitemap.xml');
+  const response=await handler.fetch(req,{},{}); assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/xml/);
+  const xml=await response.text(),urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+  assert.equal(urls.length,new Set(urls).size);assert.equal(urls.length,14);
+  for(const d of LOOKS)assert.ok(urls.includes('https://asryo.com/'+d.id+'.html'));
+  for(const path of ['/founder','/shop','/design-archive.html','/vote','/contact'])assert.ok(urls.includes('https://asryo.com'+path));
+  assert.doesNotMatch(xml,/checkout|account|unsubscribe|verify-email|\/api\//);
+  const head=await handler.fetch(new Request(req.url,{method:'HEAD'}),{},{});assert.equal(await head.text(),'');assert.equal(head.headers.get('content-type'),response.headers.get('content-type'));
+});
+test('private verification endpoints retain noindex and referrer protection',async()=>{
+  for(const path of ['/verify-email.html?token=test','/unsubscribe.html?token=test']){
+    const r=await handler.fetch(new Request('https://asryo.com'+path),{},{});assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal(r.headers.get('referrer-policy'),'no-referrer');
+  }
+});
