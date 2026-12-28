@@ -12,12 +12,13 @@ const pages = new Map([
   ['/shop', { title: 'Drop 001 | Oversized Graphic T-Shirt Designs | ASRYO', description: 'Explore the six oversized graphic T-shirt concepts in ASRYO Drop 001. Our first collection is in development; orders are not open yet.', image: image(LOOKS[0].back), type: 'CollectionPage' }],
   ['/experience', { title: 'Drop 001 Streetwear Lookbook | ASRYO', description: 'Explore front and back artwork for six original oversized T-shirt concepts in the ASRYO Drop 001 lookbook.', image: image(LOOKS[1].back), type: 'CollectionPage' }],
   ['/about.html', { title: 'About ASRYO | Independent Indian Streetwear Brand', description: 'Discover ASRYO’s design-first approach to Indian streetwear, oversized silhouettes and the sample development behind Drop 001.', image: image(LOOKS[2].back), type: 'AboutPage' }],
+  ['/design-archive.html', { title: 'ASRYO Design Archive | Streetwear Concepts', description: 'Explore ASRYO’s design archive of oversized T-shirt artwork and future apparel concepts. These are design studies, not items available to order.', image: image(LOOKS[0].back), type: 'CollectionPage' }],
   ['/founder', { title: 'Aryan Jaiswal | Founder of ASRYO', description: 'Meet Aryan Jaiswal, founder of ASRYO, an independent Indian streetwear label developing its first collection, Drop 001.', image: image('asryo-black-monogram.webp'), type: 'AboutPage' }],
   ...LOOKS.map(d => [designPath(d), { title: d.name + ' Oversized Graphic T-Shirt Concept | ASRYO', description: d.line + ' Explore the ' + d.colour.toLowerCase() + ' oversized T-shirt design by ASRYO. Concept preview; not yet for sale.', image: image(d.back), type: 'WebPage', design: d }])
 ]);
 
 // These are canonical public destinations established by the current storefront.
-export const sitemapPaths = Object.freeze([...pages.keys(), '/design-archive.html', '/vote', '/contact']);
+export const sitemapPaths = Object.freeze([...pages.keys(), '/vote', '/contact']);
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + sitemapPaths.map(p => '<url><loc>' + ORIGIN + p + '</loc></url>').join('') + '</urlset>';
 export function sitemapResponse(req) {
   return new Response(req.method === 'HEAD' ? null : sitemap, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options':'nosniff' } });
@@ -50,6 +51,7 @@ export function optimiseHead(html, path) {
     for (const [attr,key,value] of [
       ['name','description',p.description], ['property','og:title',p.title], ['property','og:description',p.description], ['property','og:image',p.image], ['property','og:url',ORIGIN+path], ['property','og:type','website'], ['name','twitter:card','summary_large_image'], ['name','twitter:title',p.title], ['name','twitter:description',p.description], ['name','twitter:image',p.image]
     ]) head = meta(head,attr,key,value);
+    if (path === '/design-archive.html') head = meta(head, 'name', 'robots', 'index, follow, max-image-preview:large');
     if (path === '/') head = head.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');
     head += '<script type="application/ld+json">' + JSON.stringify(schema(path,p)).replace(/</g,'\\u003c') + '</script>';
     return open + head + close;
