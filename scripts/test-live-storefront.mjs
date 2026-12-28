@@ -153,3 +153,23 @@ test('private verification endpoints retain noindex and referrer protection',asy
     const r=await handler.fetch(new Request('https://asryo.com'+path),{},{});assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');assert.equal(r.headers.get('referrer-policy'),'no-referrer');
   }
 });
+
+test('only the canonical public archive overrides legacy noindex; GET and HEAD agree',async()=>{
+  const legacy={async fetch(r){return new Response(r.method==='HEAD'?null:'<!doctype html><html><head><title>Legacy archive</title><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="https://asryo.com/design-archive.html"></head><body><main><h1>Archive</h1></main></body></html>',{status:new URL(r.url).searchParams.has('error')?503:200,headers:{'content-type':'text/html','x-robots-tag':'noindex, nofollow','x-frame-options':'SAMEORIGIN'}})}};
+  const h=makeHandler(legacy);
+  for(const method of ['GET','HEAD']){
+    const r=await h.fetch(new Request('https://asryo.com/design-archive.html',{method}),{},{});
+    assert.equal(r.headers.get('x-robots-tag'),'index, follow, max-image-preview:large');
+    assert.equal(r.headers.get('x-frame-options'),'SAMEORIGIN');
+    const body=await r.text();
+    if(method==='HEAD')assert.equal(body,'');else {assert.match(body,/name="robots" content="index, follow, max-image-preview:large"/);assert.doesNotMatch(body,/name="robots" content="noindex/);assert.match(body,/ASRYO Design Archive/);assert.match(body,/"@type":"CollectionPage"/);}
+  }
+  for(const url of ['https://asryo.com/design-archive.html?error=1','https://asryo.com/account','https://example.com/design-archive.html']){
+    const r=await h.fetch(new Request(url),{},{});
+    assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');
+  }
+});
+test('founder page uses verifiable collection and brand context, not sales or manufactured claims',async()=>{
+  const body=await(await handler.fetch(new Request('https://asryo.com/founder'),{},{})).text();
+  assert.match(body,/Building ASRYO/);assert.match(body,/Horizon Edition, Cosmic Edition, Summit Edition/);assert.match(body,/pre-launch development stage/);assert.match(body,/\/design-archive\.html/);assert.match(body,/\/contact/);assert.doesNotMatch(body,/Buy now|Add to cart|"@type":"Offer"/i);
+});
