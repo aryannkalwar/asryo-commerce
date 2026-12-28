@@ -24,3 +24,12 @@ Email confirmation is now ACTIVE. Resend domain asryo.com is verified; three req
 Current Worker version: 5e24f3c8-2b6d-47a7-beec-2f34f59acdb0; deployment 7bd457c8-9a56-4711-aae8-308bab16682b. Code and original assets are inherited from the published source; settings-only updates follow v58. Pre-activation rollback is cb410617-9fc3-42a2-8bb7-f617222de9ee (includes the key, sending disabled).
 
 Real end-to-end test passed: signup accepted, confirmation email received in the owner's Gmail INBOX from support@asryo.com, SPF/DKIM/DMARC all passed, confirmation POST returned verified=true, withdrawal returned ok=true, and the test registration was removed. No bulk mail, campaign or paid subscription was activated. Status reports emailVerificationAvailable=true.
+
+
+## SEO upgrade — 28 December 2026
+
+**Production published** at https://asryo.com/ following explicit owner approval. Worker version 62 `06f74f5b-48b8-46bb-bed5-690e1c6f73c9` is at 100% traffic in deployment `fe46d22c-73c5-4bab-82e3-1b2d54dc53a4`. Source: PR #41, exact code commit `cde0f13a6e4f89ee296fb931379f3d7725b0b8f2`. Rollback version 61: `35d9fde1-86e4-46da-a9a7-d50851682330`. Rollback preserves all data and does not require a schema migration.
+
+Version-specific API confirmed all 49 unchanged modules byte-for-byte, 2 changed modules and 1 new SEO module matched reviewed source, 6 bindings unchanged (including existing secret by inheritance), and identical asset configuration. The 40-item original asset manifest was accepted with zero missing hashes. The 15 focused local storefront tests passed in staging; the preview code matched the production patch. No schema, inventory, price, payment or DNS changes. Orders stay closed.
+
+The search reader returned an older homepage and shop snapshot and did not retrieve the founder, sitemap or robots endpoints after deployment. Direct post-deployment HTTP rendering, live image-byte comparison and Search Console submission remain unverified. Existing verification meta tag is retained. Do not claim that Google has accepted or indexed the new sitemap yet. The published deployment was verified through Cloudflare's deployment API.
