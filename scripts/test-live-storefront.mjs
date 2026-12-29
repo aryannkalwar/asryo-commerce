@@ -66,11 +66,11 @@ test('all six design pages and About omit GSM; support, shop and delivery copy a
   const shipping=await (await handler.fetch(new Request('https://asryo.com/shipping-policy'),{},{})).text();assert.doesNotMatch(shipping,/server-calculated|fabricate/);
 });
 test('GET and HEAD pages agree; fallback routes and design-vote API stay untouched',async()=>{
-  for(const path of ['/','/shop','/contact','/unsubscribe.html','/preorders.html']){
+  for(const path of ['/','/shop','/wishlist','/cart','/checkout','/contact','/unsubscribe.html','/preorders.html']){
     const get=await handler.fetch(new Request('https://asryo.com'+path),{},{}),head=await handler.fetch(new Request('https://asryo.com'+path,{method:'HEAD'}),{},{});
     assert.equal(head.status,get.status);assert.equal(await head.text(),'');assert.equal(head.headers.get('Content-Type'),get.headers.get('Content-Type'));
   }
-  for(const path of ['/cart','/checkout','/api/design-vote','/unknown'])assert.equal(await (await handler.fetch(new Request('https://asryo.com'+path),{},{})).text(),'legacy:'+path);
+  for(const path of ['/api/design-vote','/unknown'])assert.equal(await (await handler.fetch(new Request('https://asryo.com'+path),{},{})).text(),'legacy:'+path);
 });
 
 test('Fit Guide is collapsed and every design has a direct early-access button',async()=>{
