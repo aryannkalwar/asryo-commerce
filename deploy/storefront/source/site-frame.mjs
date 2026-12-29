@@ -15,7 +15,7 @@ const FOOT = [
 export function siteHeader(path, { bagCount = false } = {}) {
   const mark = html => html.replace(`href="${path}"`, `href="${path}" aria-current="page"`);
   return `<header class="site-nav">${BRAND}<nav aria-label="Main navigation">${mark(NAV)}</nav>`
-    + '<div class="site-tools"><a href="/#early-access">Early access</a>'
+    + '<div class="site-tools"><a href="/wishlist" aria-label="View saved designs">Saved designs</a><a href="/#early-access">Early access</a>'
     + `${bagCount ? '<span id="bagCount" class="six-sr">0</span>' : ''}</div></header>`;
 }
 export const SITE_FOOTER = `<footer class="site-footer"><p class="site-line">Beyond ordinary</p>`
