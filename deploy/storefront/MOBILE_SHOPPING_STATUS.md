@@ -24,3 +24,7 @@ Base production version: v68, `08999b3c-9ffd-4fe7-959a-3068d99b70cd`, at 100% tr
 Apply a JSON Merge Patch to `/workers/workers/asryo-public-storefront/versions/latest` with `deploy=false`. Preserve all original modules byte-for-byte except `pages.mjs`, `site-frame.mjs`, `site-handler.mjs`; add `shopping.mjs`. Omit all other configuration fields so Cloudflare inherits the existing version's assets, bindings, entrypoint and compatibility settings. Verify these on the candidate before switching traffic. Do not merge this branch into main or replace the complete live Worker with the Node backend.
 
 Rollback returns traffic to v68. Presentation rollback does not require data deletion.
+
+## Published result
+
+Cloudflare v69 (`d4810a6b-be20-4d93-a0b5-63729345d863`) was published at 23:58 IST on 29 December 2026, deployment `5f46e2ec-0519-43b7-87cf-80e2c650a2ce`, and re-read at 100% traffic. All 55 untouched modules, bindings, asset configuration and the Punah entrypoint matched v68; the four changed/added modules matched the tested source exactly. The source tree `ebed81f1af5be63081c99388d542e2cbcd3a31f4` is identical in local commit a3c3681 and GitHub commit 45084725. PR 44 records the source changes without merging main.
