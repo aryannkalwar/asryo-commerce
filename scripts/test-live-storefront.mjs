@@ -5,6 +5,7 @@ import {makeHandler} from '../deploy/storefront/source/site-handler.mjs';
 import {localD1} from './lib/storefront-d1-local.mjs';
 import {LOOKS} from '../deploy/storefront/source/looks.mjs';
 import {Script} from 'node:vm';
+import {withArchiveRetirement} from '../deploy/storefront/source/archive-retirement.mjs';
 
 const request=(path,body,extra={})=>new Request('https://asryo.com'+path,{method:'POST',headers:{Origin:'https://asryo.com','Content-Type':'application/json',...extra},body:JSON.stringify(body)});
 const env=()=>({FEEDBACK:localD1()});
@@ -165,6 +166,16 @@ test('removed archive routes and images return Gone without reaching legacy or s
     const body=await r.text();if(method==='HEAD')assert.equal(body,'');
     else assert.doesNotMatch(body,/Punah|Celestial|<img|CreativeWork/);
   }
+});
+test('archive removal precedes product access gates and retains unrelated routes and scheduled work',async()=>{
+  let calls=0;const scheduled=()=>{};
+  const h=withArchiveRetirement({scheduled,async fetch(){calls++;return new Response('Product access gate');}});
+  for(const path of ['/design-archive/punah','/design-archive/celestial-001','/assets/design-hd/celestial-001-front.webp']){
+    const r=await h.fetch(new Request('https://asryo.com'+path),{},{});assert.equal(r.status,410);assert.doesNotMatch(await r.text(),/Product access gate/);
+  }
+  assert.equal(calls,0);assert.equal(h.scheduled,scheduled);
+  const current=await h.fetch(new Request('https://asryo.com/horizon-edition.html'),{},{});
+  assert.equal(await current.text(),'Product access gate');assert.equal(calls,1);
 });
 test('current collection, founder and sitemap contain no archived links or designs',async()=>{
   for(const path of ['/','/shop','/experience','/about.html','/founder','/wishlist',...LOOKS.map(d=>'/'+d.id+'.html')]){

@@ -9,6 +9,16 @@ export function retiredArchivePath(path) {
   return PAGE.test(path) || ASSET.test(path) || BUNDLE.test(path);
 }
 
+// Run before the existing product email gate so removed routes cannot ask for
+// verification or expose a stale archive after verification.
+export function withArchiveRetirement(inner) {
+  return { ...inner, async fetch(req, env, ctx) {
+    const u = new URL(req.url);
+    if (['asryo.com', 'www.asryo.com'].includes(u.hostname) && retiredArchivePath(u.pathname.replace(/\/+$/, ''))) return archiveGone(req);
+    return inner.fetch(req, env, ctx);
+  } };
+}
+
 export function removeArchiveLinks(html) {
   return html.replace(/<a\b[^>]*\bhref=["']([^"']+)["'][^>]*>[\s\S]*?<\/a>/gi, (tag, href) => {
     try {
