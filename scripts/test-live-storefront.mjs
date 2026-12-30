@@ -174,6 +174,32 @@ test('founder page uses verifiable collection and brand context, not sales or ma
   assert.match(body,/Building ASRYO/);assert.match(body,/Horizon Edition, Cosmic Edition, Summit Edition/);assert.match(body,/pre-launch development stage/);assert.match(body,/\/design-archive\.html/);assert.match(body,/\/contact/);assert.doesNotMatch(body,/Buy now|Add to cart|"@type":"Offer"/i);
 });
 
+test('founder profile connects the visible person to the same LinkedIn identity and ASRYO',async()=>{
+  const body=await(await handler.fetch(new Request('https://asryo.com/founder'),{},{})).text();
+  const ld=JSON.parse(body.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(ld['@type'],'ProfilePage');
+  assert.equal(ld.mainEntity.name,'Aryan Jaiswal');
+  assert.equal(ld.mainEntity['@id'],'https://asryo.com/founder#person');
+  assert.equal(ld.mainEntity.worksFor['@id'],ld.publisher['@id']);
+  assert.equal(ld.publisher.founder['@id'],ld.mainEntity['@id']);
+  assert.deepEqual(ld.mainEntity.sameAs,['https://www.linkedin.com/in/aryan-jaiswal-b5255b202/']);
+  assert.ok(body.includes('href="'+ld.mainEntity.sameAs[0]+'" rel="me"'));
+  assert.match(body,/Lucknow, Uttar Pradesh, India/);
+  assert.equal(ld.mainEntity.image,undefined,'a brand logo is not a portrait');
+});
+
+test('homepage and shared footer visibly link to the founder referenced by the organization',async()=>{
+  const body=await(await handler.fetch(new Request('https://asryo.com/'),{},{})).text();
+  const graph=JSON.parse(body.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
+  const person=graph.find(x=>x['@type']==='Person');
+  assert.equal(graph.find(x=>x['@type']==='Organization').founder['@id'],person['@id']);
+  assert.match(body,/<section class="story-copy"[\s\S]*?href="\/founder">Aryan Jaiswal<\/a>/);
+  for(const path of ['/','/about.html','/shop','/founder']){
+    const page=await(await handler.fetch(new Request('https://asryo.com'+path),{},{})).text();
+    assert.match(page,/<footer\b[\s\S]*?href="\/founder">Aryan Jaiswal — Founder<\/a>/);
+  }
+});
+
 
 test('journal articles are linked and indexable, with Article schema and honest prelaunch text',async()=>{
  for(const path of ['/journal','/journal/oversized-t-shirt-fit','/journal/style-graphic-t-shirts']){

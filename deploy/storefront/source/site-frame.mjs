@@ -8,7 +8,7 @@ const NAV = '<a href="/shop">Collection</a><a href="/#story">Story</a><a href="/
 const FOOT = [
   ['Explore', '<a href="/shop">Shop</a><a href="/experience">Lookbook</a><a href="/design-archive.html">Design archive</a><a href="/vote">Vote</a><a href="/journal">Journal</a>'],
   ['Help', (SIZE_GUIDE ? '<a href="/#fit">Fit guide</a>' : '') + '<a href="/contact">Contact</a><a href="/shipping-policy">Shipping</a><a href="/returns">Returns</a>'],
-  ['ASRYO', '<a href="/about.html">About</a><a href="/wishlist">Saved designs</a><a href="/account">Account</a><a href="/cart">Bag</a><a href="/policies.html">Policies</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'],
+  ['ASRYO', '<a href="/about.html">About</a><a href="/founder">Aryan Jaiswal — Founder</a><a href="/wishlist">Saved designs</a><a href="/account">Account</a><a href="/cart">Bag</a><a href="/policies.html">Policies</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a>'],
 ];
 
 // The bag count is filled by store.js where it runs; other pages show the plain link.
