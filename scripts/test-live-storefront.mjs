@@ -171,7 +171,11 @@ test('only the canonical public archive overrides legacy noindex; GET and HEAD a
 });
 test('founder page uses verifiable collection and brand context, not sales or manufactured claims',async()=>{
   const body=await(await handler.fetch(new Request('https://asryo.com/founder'),{},{})).text();
-  assert.match(body,/Building ASRYO/);assert.match(body,/Horizon Edition, Cosmic Edition, Summit Edition/);assert.match(body,/pre-launch development stage/);assert.match(body,/\/design-archive\.html/);assert.match(body,/\/contact/);assert.doesNotMatch(body,/Buy now|Add to cart|"@type":"Offer"/i);
+  const main=body.match(/<main[^>]*>([\s\S]*?)<\/main>/)[1];
+  assert.deepEqual([...main.matchAll(/<h2[^>]*>([^<]+)<\/h2>/g)].map(m=>m[1]),['About Aryan','Building ASRYO','Contact']);
+  assert.match(main,/href="\/contact"/);assert.match(main,/creative direction, product development and online presence/);
+  assert.doesNotMatch(main,/Horizon Edition|\/experience|\/design-archive|pre-launch development stage/);
+  assert.doesNotMatch(body,/Buy now|Add to cart|"@type":"Offer"/i);
 });
 
 test('founder profile connects the visible person to the same LinkedIn identity and ASRYO',async()=>{
@@ -185,7 +189,8 @@ test('founder profile connects the visible person to the same LinkedIn identity 
   assert.deepEqual(ld.mainEntity.sameAs,['https://www.linkedin.com/in/aryan-jaiswal-b5255b202/']);
   assert.ok(body.includes('href="'+ld.mainEntity.sameAs[0]+'" rel="me"'));
   assert.match(body,/Lucknow, Uttar Pradesh, India/);
-  assert.equal(ld.mainEntity.image,undefined,'a brand logo is not a portrait');
+  assert.equal(ld.mainEntity.image,'https://asryo.com/assets/aryan-jaiswal-founder-v1.jpg');
+  assert.match(body,/<img src="\/assets\/aryan-jaiswal-founder-v1\.jpg" width="400" height="400" alt="Aryan Jaiswal, founder of ASRYO"/);
 });
 
 test('homepage and shared footer visibly link to the founder referenced by the organization',async()=>{
@@ -214,4 +219,18 @@ test('contact and shop SEO content remains factual; gallery art has descriptive 
  const contact=await(await handler.fetch(new Request('https://asryo.com/contact'),{},{})).text();assert.match(contact,/"@type":"ContactPage"/);assert.match(contact,/Business and design enquiries/);
  const shop=await(await handler.fetch(new Request('https://asryo.com/shop'),{},{})).text();assert.doesNotMatch(shop,/<img[^>]*alt=""/);assert.match(shop,/Explore the collection/);
  for(const d of LOOKS){const h=await(await handler.fetch(new Request('https://asryo.com/'+d.id+'.html'),{},{})).text();assert.match(h,/Art direction/);assert.match(h,/Styling notes/);}
+});
+
+// The portrait is served through the existing public image store, without exposing unrelated keys.
+test('founder portrait supports GET and HEAD with the correct image type and existing asset fallthrough',async()=>{
+  const bytes=Uint8Array.from([255,216,255,217]);
+  const e={ARCHIVE_IMAGES:{async get(name,type){assert.equal(name,'aryan-jaiswal-founder-v1.jpg');assert.equal(type,'stream');return bytes;}}};
+  for(const method of ['GET','HEAD']){
+    const r=await handler.fetch(new Request('https://asryo.com/assets/aryan-jaiswal-founder-v1.jpg',{method}),e,{});
+    assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/jpeg');
+    assert.match(r.headers.get('cache-control'),/immutable/);
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()),method==='HEAD'?new Uint8Array():bytes);
+  }
+  const fallback=await handler.fetch(new Request('https://asryo.com/assets/other-private-key.jpg'),e,{});
+  assert.equal(await fallback.text(),'legacy:/assets/other-private-key.jpg');
 });

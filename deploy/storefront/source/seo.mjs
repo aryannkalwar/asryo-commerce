@@ -8,6 +8,7 @@ const website = { '@id': ORIGIN + '/#website' };
 const person = {
   '@type': 'Person', '@id': ORIGIN + '/founder#person', name: 'Aryan Jaiswal',
   url: ORIGIN + '/founder', jobTitle: 'Founder of ASRYO', worksFor: org,
+  image: image('aryan-jaiswal-founder-v1.jpg'),
   description: 'Aryan Jaiswal is the founder of ASRYO, an independent Indian streetwear brand based in Lucknow, Uttar Pradesh, India.',
   sameAs: ['https://www.linkedin.com/in/aryan-jaiswal-b5255b202/']
 };
@@ -19,7 +20,7 @@ const pages = new Map([
   ['/experience', { title: 'Drop 001 Streetwear Lookbook | ASRYO', description: 'Explore front and back artwork for six original oversized T-shirt concepts in the ASRYO Drop 001 lookbook.', image: image(LOOKS[1].back), type: 'CollectionPage' }],
   ['/about.html', { title: 'About ASRYO | Independent Indian Streetwear Brand', description: 'Discover ASRYO’s design-first approach to Indian streetwear, oversized silhouettes and the sample development behind Drop 001.', image: image(LOOKS[2].back), type: 'AboutPage' }],
   ['/design-archive.html', { title: 'ASRYO Design Archive | Streetwear Concepts', description: 'Explore ASRYO’s design archive of oversized T-shirt artwork and future apparel concepts. These are design studies, not items available to order.', image: image(LOOKS[0].back), type: 'CollectionPage' }],
-  ['/founder', { title: 'Aryan Jaiswal | Founder of ASRYO', description: 'Aryan Jaiswal is the founder of ASRYO in Lucknow, India. Learn about his work in apparel sourcing, product development and building an Indian streetwear brand.', image: image('asryo-black-monogram.webp'), type: 'ProfilePage' }],
+  ['/founder', { title: 'Aryan Jaiswal | Founder of ASRYO', description: 'Meet Aryan Jaiswal, founder of ASRYO, an Indian streetwear brand based in Lucknow. Explore his work in brand direction, apparel sourcing and product development.', image: image('aryan-jaiswal-founder-v1.jpg'), type: 'ProfilePage' }],
   ['/contact', { title:'Contact ASRYO | Collection and Business Enquiries', description:'Contact ASRYO for Drop 001 design, fit, launch and business enquiries. Learn how to reach support and register for optional early access.', image:image('asryo-black-monogram.webp'), type:'ContactPage' }],
   ['/vote', { title:'Vote for Your Favourite Streetwear Design | ASRYO', description:'Compare ASRYO graphic T-shirt design concepts and share your preference before Drop 001 is released. Voting is not a purchase or reservation.', image:image(LOOKS[3].back), type:'WebPage' }],
   ['/journal', { title:'ASRYO Journal | Streetwear Fit and Styling Guides', description:'Explore practical ASRYO guides to oversized T-shirt measurements, graphic streetwear styling, colours and balanced silhouettes.', image:image(LOOKS[0].back), type:'CollectionPage' }],
