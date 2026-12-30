@@ -1,5 +1,7 @@
 # ASRYO pre-launch improvements
 
+The public design archive was removed on 31 December 2026. Current production uses `archive-cleanup-entry.mjs`, an empty static-asset manifest and no `ASRYO_HD_ASSETS` binding. See `ARCHIVE_REMOVAL_20261231.md` for the active version, retired routes, deleted archive images and verification. The historical release procedure below predates this removal; do not use it to republish the archived designs.
+
 This is the source for the Cloudflare site, separate from the Node storefront in `public/`.
 The editable modules were recovered from deployed version 55, `485e3e99-5085-4a23-a4e5-74edb8895d1a`, using the version-specific Workers API with `include=modules`. `baseline-v55.json` records every module hash and the original bindings. The legacy script-download endpoint returns the latest uploaded version (56), which is **not** deployed and must not be confused with version 55.
 
