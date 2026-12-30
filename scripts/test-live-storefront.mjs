@@ -189,8 +189,9 @@ test('founder profile connects the visible person to the same LinkedIn identity 
   assert.deepEqual(ld.mainEntity.sameAs,['https://www.linkedin.com/in/aryan-jaiswal-b5255b202/']);
   assert.ok(body.includes('href="'+ld.mainEntity.sameAs[0]+'" rel="me"'));
   assert.match(body,/Lucknow, Uttar Pradesh, India/);
-  assert.equal(ld.mainEntity.image,'https://asryo.com/assets/aryan-jaiswal-founder-v1.jpg');
-  assert.match(body,/<img src="\/assets\/aryan-jaiswal-founder-v1\.jpg" width="400" height="400" alt="Aryan Jaiswal, founder of ASRYO"/);
+  assert.equal(ld.mainEntity.image,undefined);
+  assert.doesNotMatch(body,/aryan-jaiswal-founder-v1|founder-portrait/);
+  assert.doesNotMatch(body.match(/<main[^>]*>([\s\S]*?)<\/main>/)[1],/<img\b/);
 });
 
 test('homepage and shared footer visibly link to the founder referenced by the organization',async()=>{
@@ -221,15 +222,14 @@ test('contact and shop SEO content remains factual; gallery art has descriptive 
  for(const d of LOOKS){const h=await(await handler.fetch(new Request('https://asryo.com/'+d.id+'.html'),{},{})).text();assert.match(h,/Art direction/);assert.match(h,/Styling notes/);}
 });
 
-// The portrait is served through the existing public image store, without exposing unrelated keys.
-test('founder portrait supports GET and HEAD with the correct image type and existing asset fallthrough',async()=>{
-  const bytes=Uint8Array.from([255,216,255,217]);
-  const e={ARCHIVE_IMAGES:{async get(name,type){assert.equal(name,'aryan-jaiswal-founder-v1.jpg');assert.equal(type,'stream');return bytes;}}};
+// The owner removed the portrait; old direct links must not expose it.
+test('removed founder portrait returns Gone for GET and HEAD without reading storage',async()=>{
+  const e={ARCHIVE_IMAGES:{async get(){throw Error('Removed portrait must not be read');}}};
   for(const method of ['GET','HEAD']){
     const r=await handler.fetch(new Request('https://asryo.com/assets/aryan-jaiswal-founder-v1.jpg',{method}),e,{});
-    assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'image/jpeg');
-    assert.match(r.headers.get('cache-control'),/immutable/);
-    assert.deepEqual(new Uint8Array(await r.arrayBuffer()),method==='HEAD'?new Uint8Array():bytes);
+    assert.equal(r.status,410);assert.equal(await r.text(),'');
+    assert.equal(r.headers.get('cache-control'),'no-store');
+    assert.equal(r.headers.get('x-robots-tag'),'noindex');
   }
   const fallback=await handler.fetch(new Request('https://asryo.com/assets/other-private-key.jpg'),e,{});
   assert.equal(await fallback.text(),'legacy:/assets/other-private-key.jpg');

@@ -1,29 +1,27 @@
-# Founder page refresh
+# Founder page refresh — no photo
 
-Published and verified 31 December 2026, Asia/Kolkata.
+Published 31 December 2026, Asia/Kolkata. The owner's latest instruction, “No photo”, supersedes the earlier portrait approval.
 
 - Live URL: https://asryo.com/founder
-- Code commit: 4dde12719d66dcd97087585f534895a1ab7a7382
-- Active Worker version: v73, 0dcb74ed-78b2-4b65-aa78-37a6d44c5bfe, 100% traffic.
-- Deployment: 36e661d8-eb7a-4d89-96ff-239dbe4f8870.
-- Rollback: v72, 549d4853-1cde-4c8f-9be0-b12fd1d91196.
+- Code commit: 28d30b742083c643586a9caf76be04ec09da28a8
+- Active Worker version: v74, 5f02d632-7915-4532-bf5c-e9b51397b773, 100% traffic.
+- Deployment: e781d633-fadd-4372-b5e8-5a1b17a07f66.
+- Previous version: v73, 0dcb74ed-78b2-4b65-aa78-37a6d44c5bfe. Restoring it would restore the portrait and would conflict with the current preference.
 
 ## Result
 
-- Existing public LinkedIn profile portrait added without alteration. Original JPEG is tracked at public/assets/aryan-jaiswal-founder-v1.jpg and is served from the matching new key in the existing ARCHIVE_IMAGES image store.
-- Short introduction and three sections: About Aryan, Building ASRYO and Contact. Removed the old design lists, archive/lookbook references and repeated prelaunch paragraphs from the founder body. Shared footer destinations remain unchanged.
-- Portrait and text share a desktop grid; the hero stacks below 760px. Body text is 18px, section spacing is reduced, and actions stack below 380px.
-- Existing title, canonical and LinkedIn identity retained. ProfilePage/Person metadata and social sharing image now use the same portrait shown on the page.
-- Ordering message retained because the live storefront API reported ready=false, paymentMode=disabled and no available products; checkout shows orders unavailable.
+- Removed the portrait and all portrait styling from the founder page. The text uses one column with no reserved image space.
+- Kept the short introduction and About Aryan, Building ASRYO and Contact sections, readable typography and mobile spacing.
+- Removed the portrait from Person structured data on the founder page and homepage. Founder sharing metadata now uses the ASRYO brand monogram.
+- The old public portrait URL returns HTTP 410 with no-store and noindex headers. The portrait file is removed from the current source tree; the earlier Git history is retained.
+- Existing name, canonical URL and LinkedIn identity remain consistent.
 
 ## Validation
 
-- npm run check:storefront: 29 passed, zero failed after installing the repository's locked dependencies.
+- npm run check:storefront: 29 passed, zero failed, including absence of a founder photo and GET/HEAD retirement of the old image route.
 - Syntax checks and git diff --check passed.
-- Candidate download matched the three reviewed module replacements exactly. All 56 remaining modules, six bindings, asset settings, environment and runtime settings matched v72.
-- Live founder URL returned HTTP 200. Browser confirmed the portrait loads at its original 400x400 resolution, one H1, three main section headings, index/follow robots, self canonical and matching Person image/LinkedIn metadata.
-- Desktop visual inspection completed. Browser CSS inspection confirmed responsive rules; changing browser zoom did not change the viewport, so a separate mobile viewport screenshot was not obtained.
+- Candidate download matched all three reviewed replacement modules exactly. All other 56 modules, six bindings, asset settings, environment and runtime settings matched v73.
 
-## Repository sync
+## Repository
 
-The owner explicitly approved syncing the source changes and portrait to the public ASRYO GitHub repository on 31 December 2026. This approval resolves the earlier publication hold. Source is committed on improve/founder-page-20261231; verify the remote branch after pushing before reporting the sync as complete.
+Maintain the approved source on improve/founder-page-20261231 in aryannkalwar/asryo-commerce. The owner approved GitHub synchronization in this conversation. Use the connected GitHub app for synchronization because the direct Git HTTPS connection reports a certificate error.
