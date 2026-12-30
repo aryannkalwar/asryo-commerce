@@ -142,9 +142,9 @@ test('XML sitemap lists public canonical routes, never customer or token URLs, a
   const req=new Request('https://asryo.com/sitemap.xml');
   const response=await handler.fetch(req,{},{}); assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/application\/xml/);
   const xml=await response.text(),urls=[...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
-  assert.equal(urls.length,new Set(urls).size);assert.equal(urls.length,17);
+  assert.equal(urls.length,new Set(urls).size);assert.equal(urls.length,16);
   for(const d of LOOKS)assert.ok(urls.includes('https://asryo.com/'+d.id+'.html'));
-  for(const path of ['/founder','/shop','/design-archive.html','/vote','/contact','/journal','/journal/oversized-t-shirt-fit','/journal/style-graphic-t-shirts'])assert.ok(urls.includes('https://asryo.com'+path));
+  for(const path of ['/founder','/shop','/vote','/contact','/journal','/journal/oversized-t-shirt-fit','/journal/style-graphic-t-shirts'])assert.ok(urls.includes('https://asryo.com'+path));
   assert.doesNotMatch(xml,/checkout|account|unsubscribe|verify-email|\/api\//);
   const head=await handler.fetch(new Request(req.url,{method:'HEAD'}),{},{});assert.equal(await head.text(),'');assert.equal(head.headers.get('content-type'),response.headers.get('content-type'));
 });
@@ -154,20 +154,37 @@ test('private verification endpoints retain noindex and referrer protection',asy
   }
 });
 
-test('only the canonical public archive overrides legacy noindex; GET and HEAD agree',async()=>{
-  const legacy={async fetch(r){return new Response(r.method==='HEAD'?null:'<!doctype html><html><head><title>Legacy archive</title><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="https://asryo.com/design-archive.html"></head><body><main><h1>Archive</h1></main></body></html>',{status:new URL(r.url).searchParams.has('error')?503:200,headers:{'content-type':'text/html','x-robots-tag':'noindex, nofollow','x-frame-options':'SAMEORIGIN'}})}};
-  const h=makeHandler(legacy);
-  for(const method of ['GET','HEAD']){
-    const r=await h.fetch(new Request('https://asryo.com/design-archive.html',{method}),{},{});
-    assert.equal(r.headers.get('x-robots-tag'),'index, follow, max-image-preview:large');
-    assert.equal(r.headers.get('x-frame-options'),'SAMEORIGIN');
-    const body=await r.text();
-    if(method==='HEAD')assert.equal(body,'');else {assert.match(body,/name="robots" content="index, follow, max-image-preview:large"/);assert.doesNotMatch(body,/name="robots" content="noindex/);assert.match(body,/ASRYO Design Archive/);assert.match(body,/"@type":"CollectionPage"/);}
+test('removed archive routes and images return Gone without reaching legacy or storage',async()=>{
+  const h=makeHandler({async fetch(){throw Error('Deleted archive must not reach legacy');}});
+  const e={ARCHIVE_IMAGES:{async get(){throw Error('Deleted archive must not read storage');}}};
+  const paths=['/design-archive.html','/design-archive','/design-archive/','/design-archive/punah','/design-archive/celestial-001/','/originals','/originals/essential','/raven-collection.html','/beyond-ordinary.html','/assets/design-hd/celestial-001-front.webp','/assets/asryo-archive-punah-model-front-20261229.webp','/assets/asryo-design-celestial-001.webp','/assets/asryo-ten-essential.webp','/assets/asryo-rail-midnight.webp','/assets/asryo-essential-back.webp','/asryo-origin.js','/asryo-experience-v3.js','/design%2Darchive.html'];
+  for(const path of paths)for(const method of ['GET','HEAD']){
+    const r=await h.fetch(new Request('https://asryo.com'+path+'?v=old',{method}),e,{});
+    assert.equal(r.status,410,path);assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');
+    assert.equal(r.headers.get('cache-control'),'no-store');
+    const body=await r.text();if(method==='HEAD')assert.equal(body,'');
+    else assert.doesNotMatch(body,/Punah|Celestial|<img|CreativeWork/);
   }
-  for(const url of ['https://asryo.com/design-archive.html?error=1','https://asryo.com/account','https://example.com/design-archive.html']){
-    const r=await h.fetch(new Request(url),{},{});
-    assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow');
+});
+test('current collection, founder and sitemap contain no archived links or designs',async()=>{
+  for(const path of ['/','/shop','/experience','/about.html','/founder','/wishlist',...LOOKS.map(d=>'/'+d.id+'.html')]){
+    const r=await handler.fetch(new Request('https://asryo.com'+path),{},{});assert.equal(r.status,200,path);
+    assert.doesNotMatch(await r.text(),/href=["']\/design-archive|href=["']\/originals|asryo-archive-|assets\/design-hd\//);
   }
+  const xml=await(await handler.fetch(new Request('https://asryo.com/sitemap.xml'),{},{})).text();
+  assert.doesNotMatch(xml,/design-archive|originals|punah/);
+  for(const d of LOOKS)assert.ok(xml.includes('/'+d.id+'.html'));
+});
+test('shared font and featured artwork remain available while legacy archive links disappear',async()=>{
+  const bytes=new Uint8Array([1,2,3]);
+  const font=await handler.fetch(new Request('https://asryo.com/assets/archivo-wdth-v1.woff2'),{ARCHIVE_IMAGES:{async get(name){assert.equal(name,'archivo-wdth-v1.woff2');return bytes;}}},{});
+  assert.equal(font.status,200);assert.equal(font.headers.get('content-type'),'font/woff2');
+  for(const d of LOOKS)for(const side of ['front','back']){
+    const p='/assets/'+d[side];assert.match(await(await handler.fetch(new Request('https://asryo.com'+p),{},{})).text(),/^legacy:/);
+  }
+  const h=makeHandler({async fetch(){return new Response('<html><head></head><body><a href="/design-archive.html">Archive</a><a href="/shop">Collection</a></body></html>',{headers:{'content-type':'text/html'}});}});
+  const body=await(await h.fetch(new Request('https://asryo.com/unknown'),{},{})).text();
+  assert.doesNotMatch(body,/href="\/design-archive/);assert.match(body,/href="\/shop"/);
 });
 test('founder page uses verifiable collection and brand context, not sales or manufactured claims',async()=>{
   const body=await(await handler.fetch(new Request('https://asryo.com/founder'),{},{})).text();

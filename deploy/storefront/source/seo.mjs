@@ -18,7 +18,6 @@ const pages = new Map([
   ['/shop', { title: 'Drop 001 | Oversized Graphic T-Shirt Designs | ASRYO', description: 'Explore the six oversized graphic T-shirt concepts in ASRYO Drop 001. Our first collection is in development; orders are not open yet.', image: image(LOOKS[0].back), type: 'CollectionPage' }],
   ['/experience', { title: 'Drop 001 Streetwear Lookbook | ASRYO', description: 'Explore front and back artwork for six original oversized T-shirt concepts in the ASRYO Drop 001 lookbook.', image: image(LOOKS[1].back), type: 'CollectionPage' }],
   ['/about.html', { title: 'About ASRYO | Independent Indian Streetwear Brand', description: 'Discover ASRYO’s design-first approach to Indian streetwear, oversized silhouettes and the sample development behind Drop 001.', image: image(LOOKS[2].back), type: 'AboutPage' }],
-  ['/design-archive.html', { title: 'ASRYO Design Archive | Streetwear Concepts', description: 'Explore ASRYO’s design archive of oversized T-shirt artwork and future apparel concepts. These are design studies, not items available to order.', image: image(LOOKS[0].back), type: 'CollectionPage' }],
   ['/founder', { title: 'Aryan Jaiswal | Founder of ASRYO', description: 'Meet Aryan Jaiswal, founder of ASRYO, an Indian streetwear brand based in Lucknow. Explore his work in brand direction, apparel sourcing and product development.', image: image('asryo-black-monogram.webp'), type: 'ProfilePage' }],
   ['/contact', { title:'Contact ASRYO | Collection and Business Enquiries', description:'Contact ASRYO for Drop 001 design, fit, launch and business enquiries. Learn how to reach support and register for optional early access.', image:image('asryo-black-monogram.webp'), type:'ContactPage' }],
   ['/vote', { title:'Vote for Your Favourite Streetwear Design | ASRYO', description:'Compare ASRYO graphic T-shirt design concepts and share your preference before Drop 001 is released. Voting is not a purchase or reservation.', image:image(LOOKS[3].back), type:'WebPage' }],
@@ -71,7 +70,6 @@ export function optimiseHead(html, path) {
       ['name','description',p.description], ['property','og:title',p.title], ['property','og:description',p.description], ['property','og:image',p.image], ['property','og:url',ORIGIN+path], ['property','og:type','website'], ['name','twitter:card','summary_large_image'], ['name','twitter:title',p.title], ['name','twitter:description',p.description], ['name','twitter:image',p.image]
     ]) head = meta(head,attr,key,value);
     if (!/<link\b[^>]*rel=["'](?:shortcut )?icon["']/i.test(head)) head += '<link rel="icon" href="/assets/asryo-black-monogram.webp">';
-    if (path === '/design-archive.html') head = meta(head, 'name', 'robots', 'index, follow, max-image-preview:large');
     if (path === '/') head = head.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/gi,'');
     head += '<script type="application/ld+json">' + JSON.stringify(schema(path,p)).replace(/</g,'\\u003c') + '</script>';
     return open + head + close;
