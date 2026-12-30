@@ -2,9 +2,9 @@
 
 Published 31 December 2026, Asia/Kolkata, at the owner's request to delete all archived designs from the public ASRYO design archive.
 
-- Active Worker: asryo-public-storefront, version 75, b6407903-5a75-4cc0-b796-b72afbb31745, 100% traffic.
-- Deployment: 54eb1867-cbcb-4910-ad0b-02a347feeb9a.
-- Reviewed code commit: 4ae5a769e7c54f9d03a26dffbd0e23a632acb6eb, branch remove/design-archive-20261231.
+- Active Worker: asryo-public-storefront, version 76, 90281cdb-0444-485f-9380-6e0dc14b69d5, 100% traffic.
+- Deployment: d9289077-e447-42eb-a335-340035a5125f.
+- Reviewed code commit: ff78b3c99856ba4e6064f43c8f346c75a5d596f4, branch remove/design-archive-20261231.
 - Entrypoint: archive-cleanup-entry.mjs. It retains gated-entry.mjs and bypasses the retired Punah extension and its sitemap injection.
 
 ## Removed from the public site
@@ -23,8 +23,9 @@ Published 31 December 2026, Asia/Kolkata, at the owner's request to delete all a
 - Founder page without a photo, owner access controls, signup and email verification, D1 records and scheduled work.
 - Five retained bindings: ARCHIVE_IMAGES, FEEDBACK, MAIL_FROM, MAIL_VERIFICATION_ENABLED and RESEND_API_KEY. No customer, payment or signup records were deleted.
 - All seven replacement modules matched the reviewed source; 53 other modules matched v74 byte for byte. The retired Punah module was omitted.
-- npm run check:storefront: 31 passed, zero failed. Syntax and git diff checks passed.
+- npm run check:storefront: 32 passed, zero failed. Syntax and git diff checks passed.
 - Live browser confirmed the archive removal message, six collection cards, no archive links and all 13 collection images loaded.
+- Final live checks confirmed 16 sitemap entries without archive or Punah URLs, the nested Punah URL showing the removal page without asking for email verification, and a retired studio HD image returning HTTP 410. The removal check now runs before the product access gate. The final two-module correction preserved all 58 other modules and all five remaining bindings.
 
 ## Recovery and future releases
 
